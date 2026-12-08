@@ -1,0 +1,52 @@
+/*-- scss:defaults --*/
+$font-family-sans-serif: "Adwaita Sans", "Inter", "Noto Sans", system-ui, -apple-system, sans-serif;
+$font-family-serif: "Noto Serif", Georgia, "Times New Roman", serif;
+$font-family-monospace: "JetBrainsMono Nerd Font", "Fira Code", monospace;
+$body-bg: #141619;
+$body-color: #E5E7EB;
+$link-color: #2DD4BF;
+$headings-color: #F9FAFB;
+$border-color: #2D3139;
+
+/*-- scss:rules --*/
+body {
+  font-family: $font-family-serif;
+  font-size: 1.02rem;
+  line-height: 1.65;
+}
+h1, h2, h3, .title {
+  font-family: $font-family-sans-serif;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.subtitle {
+  font-family: $font-family-sans-serif;
+  color: #9CA3AF;
+}
+main {
+  max-width: 48rem;
+}
+table {
+  font-family: $font-family-sans-serif;
+  font-size: 0.85rem;
+  color: #E5E7EB !important;
+}
+table th, table td, .tinytable th, .tinytable td {
+  color: #E5E7EB !important;
+  border-color: #374151 !important;
+  background-color: transparent !important;
+}
+figcaption, .figure-caption, caption {
+  font-family: $font-family-sans-serif;
+  font-size: 0.84rem;
+  color: #9CA3AF !important;
+}
+details.code-fold > summary {
+  color: #9CA3AF;
+}
+.cell-output-display img {
+  border-radius: 8px;
+  border: 1px solid #2D3139;
+  background-color: #F8F8F6;
+  padding: 6px;
+}

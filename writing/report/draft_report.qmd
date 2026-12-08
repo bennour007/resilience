@@ -1,0 +1,566 @@
+---
+title: "Link structure and survival: exploration notebook"
+subtitle: "Real-data results read with fixest, modelsummary and marginaleffects"
+date: today
+format:
+  html:
+    toc: true
+    toc-depth: 2
+    code-fold: true
+    embed-resources: true
+execute:
+  warning: false
+  message: false
+---
+
+## What this notebook is for
+
+The pipeline has run on REGPAT and its core is correct. This notebook reads the `_targets` store and re-presents the results with standard tools. It also collects evidence for two open calls: is Spread just a finer measure of density, and is Figure 1 exploratory? Nothing is re-estimated except where a section says so.
+
+- **Q1.** At the same relatedness density, does the arrangement of a technology's supporting links predict whether a specialisation is kept?
+- **Q2.** Does arrangement matter differently for keeping than for gaining?
+
+| Hypothesis | Idea | Prediction |
+|---|---|---|
+| H1 | many independent supporters cushion shocks | `exit`, column 5: Spread < 0, cohesion > 0 |
+| H1′ | tight clusters carry deep shared capabilities | `exit`, column 5: Spread > 0, cohesion < 0 |
+| Mixed | more supporters help; redundancy among them does not hurt | both < 0 |
+| H2 | keeping and gaining respond differently | θ ≠ 0 in the stacked test |
+
+```{r}
+#| label: setup
+
+pacman::p_load(here, targets, tidyverse, fixest, modelsummary, marginaleffects, broom, knitr)
+
+# pipeline helpers: make_params() and quantile_index()
+source(here("R", "config.R"))
+source(here("R", "models.R"))
+params <- make_params()
+store <- here("_targets")
+
+risk_present <- tar_read(risk_present, store = store)
+risk_absent <- tar_read(risk_absent, store = store)
+scale_params <- tar_read(scale_params, store = store)
+models_A <- tar_read(models_A, store = store)
+models_B <- tar_read(models_B, store = store)
+h2 <- tar_read(h2, store = store)
+fig1 <- tar_read(fig1, store = store)
+
+# samples of the primary column (5): K >= 2
+d5 <- filter(risk_present, k_ge2)
+d5_absent <- filter(risk_absent, k_ge2)
+
+# column 5 coefficients, for inline text
+b5 <- coef(models_A$exit_c5$fit)
+
+# pooled SD of a measure: the unit of every z-score
+sd_of <- function(m) round(scale_params$sd[scale_params$measure == m], 3)
+
+# shared table settings
+coef_labels <- c(
+  spread_z = "Spread (z)",
+  coh_z = "Cohesion (z)",
+  sigma = "Same-section share",
+  ell = "Depth (log RCA)",
+  h = "Present at t-1"
+)
+gof_drop <- "AIC|BIC|Adj|RMSE"
+
+# mean of the outcome on each model's own estimation sample
+mean_y <- function(model) {
+  data.frame(`Mean of outcome` = mean(fitted(model) + resid(model)), check.names = FALSE)
+}
+
+# full modelsummary table for a list of pipeline models, with specification rows
+show_table <- function(models, cols, outcome, sample, density, title) {
+  rows <- rbind(outcome, sample, density)
+  colnames(rows) <- cols
+  rows <- bind_cols(term = c("Outcome", "Sample", "Density bins"), as_tibble(rows))
+  modelsummary(
+    set_names(map(models, "fit"), cols),
+    coef_map = coef_labels,
+    stars = TRUE,
+    gof_function = mean_y,
+    gof_omit = gof_drop,
+    add_rows = rows,
+    title = title
+  )
+}
+```
+
+## 1. Samples and outcomes
+
+```{r}
+#| label: samples
+bind_rows(`present, all` = risk_present, `present, K ≥ 2` = d5, .id = "sample") |>
+  summarise(
+    rows = n(),
+    exit = mean(exit),
+    exit_bound = mean(exit_bound),
+    lose = mean(lose),
+    .by = sample
+  ) |>
+  kable(digits = 3, caption = "Present risk set: rows and base rates")
+
+bind_rows(`absent, all` = risk_absent, `absent, K ≥ 2` = d5_absent, .id = "sample") |>
+  summarise(rows = n(), enter = mean(enter), .by = sample) |>
+  kable(digits = 3, caption = "Absent risk set: rows and base rate")
+```
+
+```{r}
+#| label: transitions
+d5 |>
+  count(state_next) |>
+  mutate(share = n / sum(n)) |>
+  kable(digits = 3, caption = "Present specialisations (K ≥ 2): state one window later")
+```
+
+::: {.callout-tip title="How to read this"}
+- **`exit`** (primary): present now and not present in the next window, whether the cell falls to intermediate, absent or *undefined*.
+- **`exit_bound`**: like `exit`, except that a fall to *undefined* (RCA > 1 with fewer than 3 patents) does not count. A result that holds for `exit` but not for `exit_bound` reflects the patent-count floor, not comparative advantage.
+- **`lose`**: present → absent, a full collapse. **`enter`**: absent → present.
+- Read every coefficient against its base rate. A coefficient of −0.02 is small next to `exit` (about 0.35) but large next to `lose` (about 0.02).
+:::
+
+## 2. Checks before reading
+
+### Rows dropped by fixest
+
+```{r}
+#| label: check-dropped
+all_models <- c(models_A, models_B)
+tibble(
+  model = names(all_models),
+  rows_in = map_int(all_models, "n_input"),
+  rows_used = map_int(all_models, \(m) as.integer(nobs(m$fit)))
+) |>
+  mutate(dropped = rows_in - rows_used) |>
+  kable()
+
+# why rows were dropped from column 5 (exit)
+str(models_A$exit_c5$fit$obs_selection)
+```
+
+A handful of dropped rows is normal: fixed-effect singletons, for example. A large number would mean the estimation sample is not the one the plan describes.
+
+### H2 Wald test, three ways
+
+```{r}
+#| label: check-h2
+w_fixest <- wald(h2$joint$fit, keep = "_x_D$", print = FALSE)
+w_me <- hypotheses(
+  h2$joint$fit,
+  joint = c("spread_z_x_D", "coh_z_x_D"),
+  joint_test = "chisq"
+)
+
+tibble(
+  source = c("pipeline, by hand", "fixest::wald (F × df)", "marginaleffects::hypotheses"),
+  chi2 = c(
+    h2$wald$stat[h2$wald$version == "joint"],
+    w_fixest$stat * w_fixest$df1,
+    w_me$statistic
+  )
+) |>
+  kable(digits = 3)
+```
+
+The three numbers should agree up to rounding. If they do, the pipeline's hand-made test is the standard test, and the paper can cite `hypotheses()`.
+
+### Fixtures
+
+```{r}
+#| label: check-fixtures
+#| eval: false
+# run once in the console and confirm every hand-computed fixture passes
+source(here("scripts", "check_fixtures.R"))
+```
+
+## 3. Table 1: survival
+
+### Exit
+
+```{r}
+#| label: table-exit
+show_table(
+  c(models_A[paste0("exit_c", 1:7)], models_A["exit_bound_c5"]),
+  cols = c(paste0("(", 1:7, ")"), "(5b)"),
+  outcome = c(rep("exit", 7), "exit_bound"),
+  sample = c("all", "K ≥ 1", rep("K ≥ 2", 6)),
+  density = c(rep("ω", 6), "ω full", "ω"),
+  title = "Table 1a. Survival, outcome exit"
+)
+```
+
+::: {.callout-tip title="How to read Table 1a"}
+**The idea.** Each column is a linear probability model. A coefficient is the change in the probability of exiting by the next window when its regressor rises by one unit. The model only compares cells that share the same region and window, the same technology and window, and the same density bin.
+
+**Units.** "(z)" means one pooled SD: `r sd_of("spread")` for Spread and `r sd_of("coh")` for cohesion. The SDs are pooled over both risk sets, so a unit means the same thing in Tables 1 and 2.
+
+**Example.** Column 5 gives Spread a coefficient of `r round(b5[["spread_z"]], 3)`. Take two specialisations in the same region-window, technology-window and density decile. If one has Spread one pooled SD higher, it is `r round(-100 * b5[["spread_z"]], 1)` percentage points less likely to exit, against a base rate of about 35%. Section 6 shows that one pooled SD is a large move.
+
+**Up or down.** A negative coefficient is protective: the specialisation tends to be kept. A positive coefficient is a risk.
+
+**The columns.**
+
+- (1): density only, the benchmark.
+- (2)–(3): add Spread, first for K ≥ 1, then for K ≥ 2, the sample where cohesion is defined.
+- (4): cohesion alone.
+- **(5): the primary test.**
+- (6): adds same-section share. If cohesion only meant "same broad field", its coefficient would fade here.
+- (7): unpruned density. If Spread changes a lot here, the result depends on how density is measured (section 8).
+- (5b): `exit_bound`, the check against the patent-count floor.
+
+**Controls.** Depth and "present at t−1" should both be negative: deeper and older specialisations last longer. If they aren't, something is wrong upstream.
+
+**Guiding question.** Does Spread keep its sign and roughly its size across (3), (5), (6), (7) and (5b)?
+:::
+
+### Lose
+
+```{r}
+#| label: table-lose
+show_table(
+  models_A[paste0("lose_c", 1:7)],
+  cols = paste0("(", 1:7, ")"),
+  outcome = rep("lose", 7),
+  sample = c("all", "K ≥ 1", rep("K ≥ 2", 5)),
+  density = c(rep("ω", 6), "ω full"),
+  title = "Table 1b. Collapse, outcome lose"
+)
+```
+
+Read this table like Table 1a. The only difference is the base rate, which is near 0.02. A coefficient as large as the base rate would say that one pooled SD removes collapse entirely. That points to a unit that is too big, not to an effect that large (section 6).
+
+## 4. Table 2: entry
+
+```{r}
+#| label: table-enter
+show_table(
+  models_B,
+  cols = paste0("(", 1:5, ")"),
+  outcome = rep("enter", 5),
+  sample = c("all", "K ≥ 1", rep("K ≥ 2", 3)),
+  density = rep("ω", 5),
+  title = "Table 2. Entry, outcome enter"
+)
+```
+
+This table uses the same columns 1–5 on the absent risk set, and here **positive** is good: a positive coefficient means the specialisation is more likely to be gained. Guiding question: does the arrangement that protects existing specialisations also help new ones appear? Table 2 gives the answer in levels; section 7 tests it.
+
+## 5. Column 5 against H1
+
+```{r}
+#| label: h1-check
+tidy(models_A$exit_c5$fit) |>
+  filter(term %in% c("spread_z", "coh_z")) |>
+  mutate(
+    `H1 predicts` = if_else(term == "spread_z", "< 0", "> 0"),
+    `H1′ predicts` = if_else(term == "spread_z", "> 0", "< 0")
+  ) |>
+  select(term, estimate, std.error, p.value, `H1 predicts`, `H1′ predicts`) |>
+  kable(digits = 3)
+```
+
+**On this run.** Spread is negative and precisely estimated. Cohesion is close to zero for `exit` and negative for `exit_bound`. So the Spread half of H1 holds, the cohesion half does not, and H1′ fails on both. By the plan's own definition this is the mixed case: more supporters help, and redundancy among them does not hurt.
+
+Two cautions follow. First, cohesion's sign depends on the patent-count floor. Second, "more Spread" may simply mean "more supporters", which is close to density (section 8).
+
+## 6. How big are the effects?
+
+```{r}
+#| label: moves
+moves <- bind_rows(present = d5, absent = d5_absent, .id = "set") |>
+  summarise(
+    spread_q25 = quantile(spread, 0.25),
+    spread_q75 = quantile(spread, 0.75),
+    neff_q25 = exp(spread_q25),
+    neff_q75 = exp(spread_q75),
+    coh_q25 = quantile(coh, 0.25),
+    coh_q75 = quantile(coh, 0.75),
+    .by = set
+  )
+kable(moves, digits = 2, caption = "Interquartile range in raw units; N_eff = exp(Spread), effective supporters")
+```
+
+```{r}
+#| label: effect-sizes
+# SD of a regressor after removing the fixed effects and the other column-5 regressors:
+# the variation its coefficient is actually estimated from
+within_sd <- function(data, var) {
+  other <- setdiff(c("spread_z", "coh_z"), var)
+  f <- as.formula(paste(var, "~", other, "+ ell + h | fe_rw + fe_tw + omega_bin"))
+  sd(resid(feols(f, data = data)))
+}
+
+# effect of a typical move in Spread and cohesion for one column-5 model;
+# in a linear model a move of size s has effect s × coefficient (avg_comparisons gives the same)
+size_effects <- function(model, data, y) {
+  d <- data[obs(model$fit), ]
+  expand_grid(term = c("spread_z", "coh_z"), move = c("IQR", "within SD")) |>
+    mutate(
+      step = map2_dbl(term, move, \(v, s) if (s == "IQR") IQR(d[[v]]) else within_sd(d, v)),
+      test = map2(term, step, \(v, s) {
+        hypotheses(model$fit, hypothesis = sprintf("%.6f * %s = 0", s, v)) |>
+          as_tibble() |>
+          select(estimate, conf.low, conf.high, p.value)
+      })
+    ) |>
+    unnest(test) |>
+    mutate(outcome = y, base_rate = mean(d[[y]]), relative = estimate / base_rate, .before = 1)
+}
+
+effects <- bind_rows(
+  size_effects(models_A$exit_c5, d5, "exit"),
+  size_effects(models_A$exit_bound_c5, d5, "exit_bound"),
+  size_effects(models_A$lose_c5, d5, "lose"),
+  size_effects(models_B$enter_c5, d5_absent, "enter")
+)
+kable(effects, digits = 3)
+
+# one value from the effects table, for inline text
+eff <- function(o, t, mv, col = "relative") {
+  effects[[col]][effects$outcome == o & effects$term == t & effects$move == mv]
+}
+```
+
+::: {.callout-tip title="How to read the effect sizes"}
+**The idea.** A coefficient per pooled SD is hard to picture. Each row here gives the effect of a *typical move*, measured on the model's own sample.
+
+- **IQR**: a move from the 25th to the 75th percentile. It answers "how different are typical specialisations?"
+- **within SD**: the SD of the regressor after removing everything else in column 5. It answers "how different are the specialisations the model actually compares?" This is the honest scale for a what-if statement.
+- **relative**: the effect divided by the base rate.
+
+**Example.** For present specialisations, an IQR move in Spread goes from about `r round(moves$neff_q25[moves$set == "present"], 1)` to `r round(moves$neff_q75[moves$set == "present"], 1)` effective supporters. For `exit`, that move changes the exit probability by `r round(eff("exit", "spread_z", "IQR", "estimate"), 3)`, which is `r round(100 * eff("exit", "spread_z", "IQR"))`% of the base rate. A within-SD move changes it by `r round(eff("exit", "spread_z", "within SD", "estimate"), 3)`, or `r round(100 * eff("exit", "spread_z", "within SD"))`% of the base rate.
+
+**Up or down.** The signs read as in the tables.
+
+**Guiding question.** Is the within-SD effect still meaningful against the base rate? If an honest move shifts exit by a fraction of a percentage point, Spread is a statistically sharp but economically small signal.
+:::
+
+## 7. H2: keeping vs gaining
+
+```{r}
+#| label: h2-table
+modelsummary(
+  list(`H2-Joint (K ≥ 2)` = h2$joint$fit, `H2-Spread (K ≥ 1)` = h2$spread$fit),
+  stars = TRUE,
+  gof_omit = gof_drop,
+  title = "Stacked lose (D = 1) and enter (D = 0), each divided by its mean, lose sign-flipped"
+)
+```
+
+```{r}
+#| label: h2-parts
+# gain = effect on entry (beta); keep = effect on avoiding collapse (beta + theta); theta = keep - gain
+h2_parts <- function(fit, v) {
+  eqs <- c(
+    gain = sprintf("%s = 0", v),
+    keep = sprintf("%s + %s_x_D = 0", v, v),
+    theta = sprintf("%s_x_D = 0", v)
+  )
+  imap(eqs, \(eq, part) {
+    hypotheses(fit, hypothesis = eq) |>
+      as_tibble() |>
+      transmute(measure = v, part = part, estimate, conf.low, conf.high, p.value)
+  }) |>
+    list_rbind()
+}
+
+bind_rows(
+  `H2-Joint` = bind_rows(h2_parts(h2$joint$fit, "spread_z"), h2_parts(h2$joint$fit, "coh_z")),
+  `H2-Spread` = h2_parts(h2$spread$fit, "spread_z"),
+  .id = "version"
+) |>
+  kable(digits = 3)
+
+h2$wald |>
+  mutate(primary = version == h2$primary) |>
+  kable(digits = 3, caption = "Joint Wald test of θ = 0; rule R2 picks the primary version")
+```
+
+::: {.callout-tip title="How to read H2"}
+**The idea.** Both outcomes are divided by their mean, so the coefficients are *proportional* effects: 0.5 means "50% more likely than the usual rate". `lose` is sign-flipped, so for both outcomes positive means good for the specialisation.
+
+- **gain** (β): the proportional rise in the chance of gaining a specialisation, per pooled SD.
+- **keep** (β + θ): the proportional fall in the chance of collapse, per pooled SD.
+- **θ** = keep − gain. H2 says θ ≠ 0.
+
+**Illustration.** Suppose keep = 2 and gain = 0.5. Then one pooled SD more Spread cuts the collapse rate by 200% of its mean but raises the entry rate by only 50%: arrangement matters more for keeping. A cut of more than 100% is impossible. It means the linear model is being stretched over a move that is too large; section 6 gives the realistic sizes.
+
+**Units.** Whether θ = 0 does not depend on the size of the move, because rescaling the move scales gain and keep alike. The magnitudes do depend on it.
+
+**Note.** The null hypothesis, "equal proportional effects", is a choice (plan, assumption 25).
+
+**Guiding question.** Is the asymmetry in Spread, in cohesion, or in both? The joint test only says "somewhere"; the rows say where.
+:::
+
+## 8. Is Spread just finer density? *(exploratory, not in the plan)*
+
+Spread = log N_eff splits into two parts:
+
+$$
+\text{Spread} = \underbrace{\log K}_{\text{how many supporters}} + \underbrace{\log(N_{\text{eff}}/K)}_{\text{how evenly weighted},\ \le 0}
+$$
+
+Density and the *number* of supporters move together: more present neighbours means higher ω. Spread can therefore look important simply because it carries some "how many", which 11 density bins absorb only coarsely. The *evenness* part is the arrangement that H1 is about.
+
+For example, take two specialisations with four supporters each and the same density. One draws on all four equally, so N_eff = 4. The other leans on one supporter, so N_eff ≈ 1.5. Only evenness tells them apart.
+
+```{r}
+#| label: spread-parts
+d5x <- d5 |>
+  mutate(
+    log_k = log(K),
+    evenness = spread - log_k,
+    omega_b50 = ntile(omega, 50)
+  )
+
+d5x |>
+  select(omega, log_k, spread, evenness, coh) |>
+  cor() |>
+  kable(digits = 2, caption = "Raw correlations, present K ≥ 2, before any fixed effect")
+```
+
+```{r}
+#| label: fig-spread-k
+#| fig-cap: "Spread against the number of supporters. The dashed line is perfectly even support (N_eff = K)."
+ggplot(d5x, aes(log_k, spread)) +
+  geom_bin2d(bins = 60) +
+  geom_abline(slope = 1, intercept = 0, linetype = 2) +
+  scale_fill_viridis_c(transform = "log10") +
+  labs(x = "log K (number of supporters)", y = "Spread = log N_eff", fill = "cells") +
+  theme_minimal()
+```
+
+```{r}
+#| label: density-checks
+density_checks <- list(
+  `(a) as column 5` = exit ~ spread_z + coh_z + ell + h | fe_rw + fe_tw + omega_bin,
+  `(b) 50 density bins` = exit ~ spread_z + coh_z + ell + h | fe_rw + fe_tw + omega_b50,
+  `(c) + number of supporters` = exit ~ spread_z + coh_z + ell + h | fe_rw + fe_tw + omega_bin + K,
+  `(d) density bin × number` = exit ~ spread_z + coh_z + ell + h | fe_rw + fe_tw + omega_bin^K
+) |>
+  map(\(f) feols(f, data = d5x, cluster = ~ region + tech))
+
+# (a) must reproduce the pipeline's column 5
+all.equal(coef(density_checks[[1]]), coef(models_A$exit_c5$fit))
+
+modelsummary(
+  density_checks,
+  coef_map = coef_labels,
+  stars = TRUE,
+  gof_function = mean_y,
+  gof_omit = gof_drop,
+  title = "Exit, present K ≥ 2: what is left of Spread under finer density and supporter-count controls"
+)
+```
+
+::: {.callout-tip title="How to read the density checks"}
+- Model (a) is column 5. Model (b) uses 50 density bins instead of 11. Model (c) holds the number of supporters fixed, so Spread can vary only through evenness. Model (d) compares only cells with the same density bin *and* the same number of supporters.
+- **Spread shrinks in (b):** part of it was density differences inside the coarse bins.
+- **Spread holds in (b) but shrinks in (c) and (d):** it is the number of supporters, a count version of density, not their arrangement.
+- **Spread holds throughout:** evenness matters at the same density and the same number of supporters. That is the arrangement reading of H1.
+- Column 7 of Table 1 is related: if Spread changed a lot under unpruned density, this section shows why.
+
+**Guiding question.** Hold density and the number of supporters fixed. Does the specialisation whose support is evenly spread survive more often than the one leaning on a single supporter?
+:::
+
+## 9. Figure 1: slopes within density terciles
+
+```{r}
+#| label: fig1-data
+# terciles of density, then quintiles of each measure within tercile, as in fit_figure1()
+fig_base <- d5 |>
+  mutate(tercile = quantile_index(omega, params$n_terciles, params)) |>
+  mutate(
+    q_spread = quantile_index(spread, params$n_quintiles, params),
+    q_coh = quantile_index(coh, params$n_quintiles, params),
+    .by = tercile
+  ) |>
+  mutate(
+    tq_spread = paste0("t", tercile, "_q", q_spread),
+    tq_coh = paste0("t", tercile, "_q", q_coh)
+  )
+
+# refit with an intercept per tercile: quintile 1 is the reference inside each tercile
+refit <- list(
+  spread = feols(
+    exit ~ i(tq_spread, ref = c("t1_q1", "t2_q1", "t3_q1")) + coh_z + ell + h |
+      fe_rw + fe_tw + omega_bin + tercile,
+    data = fig_base,
+    cluster = ~ region + tech
+  ),
+  coh = feols(
+    exit ~ i(tq_coh, ref = c("t1_q1", "t2_q1", "t3_q1")) + spread_z + ell + h |
+      fe_rw + fe_tw + omega_bin + tercile,
+    data = fig_base,
+    cluster = ~ region + tech
+  )
+)
+```
+
+```{r}
+#| label: fig1-compare
+#| fig-cap: "Exit probability relative to quintile 1 of the same density tercile, with 95% intervals."
+#| fig-width: 9
+#| fig-height: 6
+# bin coefficients as a tidy table (terms look like bin_t1_q2 or tq_spread::t1_q2)
+bin_terms <- function(fit, panel, version) {
+  tidy(fit, conf.int = TRUE) |>
+    filter(str_detect(term, "t\\d_q\\d")) |>
+    transmute(
+      panel,
+      version,
+      tercile = str_extract(term, "(?<=t)\\d"),
+      quintile = as.integer(str_extract(term, "(?<=_q)\\d")),
+      estimate,
+      conf.low,
+      conf.high
+    )
+}
+
+fig1_compare <- bind_rows(
+  bin_terms(fig1$spread$fit, "Spread", "stored: one shared reference"),
+  bin_terms(fig1$coh$fit, "Cohesion", "stored: one shared reference"),
+  bin_terms(refit$spread, "Spread", "refit: reference per tercile"),
+  bin_terms(refit$coh, "Cohesion", "refit: reference per tercile")
+)
+
+# add the reference points: quintile 1 is zero by construction
+fig1_compare <- fig1_compare |>
+  distinct(panel, version, tercile) |>
+  mutate(quintile = 1L, estimate = 0, conf.low = 0, conf.high = 0) |>
+  bind_rows(fig1_compare) |>
+  mutate(panel = fct_relevel(panel, "Spread"))
+
+ggplot(fig1_compare, aes(quintile, estimate, colour = version)) +
+  geom_hline(yintercept = 0, linewidth = 0.3) +
+  geom_pointrange(aes(ymin = conf.low, ymax = conf.high), position = position_dodge(width = 0.4)) +
+  facet_grid(
+    panel ~ tercile,
+    labeller = labeller(tercile = c(`1` = "Low density", `2` = "Mid density", `3` = "High density"))
+  ) +
+  labs(x = "Quintile within the density tercile", y = "Exit probability vs. quintile 1", colour = NULL) +
+  theme_minimal() +
+  theme(legend.position = "bottom")
+```
+
+::: {.callout-tip title="How to read Figure 1"}
+**The idea.** Within each density tercile, specialisations are sorted into quintiles of Spread (top row) or of cohesion (bottom row). Each point is the exit probability of quintile q minus that of quintile 1 *in the same tercile*. The other measure, depth, history and the fixed effects are held fixed.
+
+**Up or down.** A row that runs downhill means that more of the measure goes with less exit at that density level. Compare the shapes of the panels, not their heights.
+
+**The two colours.** The stored model has one reference shared by all three terciles; the refit gives each tercile its own. If the colours overlap, the stored figure was fine. Either way, apply the one-line fix in `fit_figure1()` for the paper.
+
+**Status.** The plan did not pre-specify a test of differences across terciles. Any pattern here, such as the one at high density, is a lead to test, not a finding.
+
+**Guiding question.** Is the Spread slope the same at low and high density, or does arrangement only matter once a region already has a lot of related capability?
+:::
+
+## 10. Open calls
+
+1. **Spread or density?** Section 8 decides whether the claim is "arrangement protects" or "density matters in ways one number misses".
+2. **Figure 1's status.** If you want a confirmatory test of different slopes across terciles, write it down before running it.
+3. **Fractional counts.** Weights are computed after the European filter, so a patent co-invented with a non-European region counts fully. Either keep this as a limitation, or rerun with the weights computed before the filter.
+4. **Units for the paper.** Report effects per IQR, per within SD, or both (section 6).

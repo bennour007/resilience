@@ -1,0 +1,1351 @@
+---
+title: "Link Structure and the Survival of Regional Specialisations"
+subtitle: "Evidence from European Patent Portfolios (OECD REGPAT)"
+date: today
+format:
+  html:
+    theme: [cosmo, paper-light.scss]
+    toc: true
+    toc-depth: 2
+    number-sections: true
+    code-fold: true
+    embed-resources: true
+    fig-width: 7.4
+    fig-height: 4.5
+    fig-dpi: 200
+    html-math-method: katex
+execute:
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: setup
+
+pacman::p_load(
+  here,
+  targets,
+  tidyverse,
+  fixest,
+  modelsummary,
+  marginaleffects,
+  broom,
+  knitr,
+  patchwork,
+  scales,
+  Matrix
+)
+
+# Pipeline helpers: make_params() and quantile_index()
+source(here("R", "config.R"))
+source(here("R", "models.R"))
+source(here("R", "figures.R"))
+params <- make_params()
+store <- here("_targets")
+
+# Read contracted objects from the _targets store
+gate1 <- tar_read(gate1, store = store)
+states <- tar_read(states, store = store)
+panel <- tar_read(panel, store = store)
+space_list <- tar_read(space, store = store)
+risk_present <- tar_read(risk_present, store = store)
+risk_absent <- tar_read(risk_absent, store = store)
+scale_params <- tar_read(scale_params, store = store)
+models_A <- tar_read(models_A, store = store)
+models_B <- tar_read(models_B, store = store)
+h2 <- tar_read(h2, store = store)
+ratios <- tar_read(ratios, store = store)
+fig1 <- tar_read(fig1, store = store)
+
+# Editorial palette (warm stone paper + teal Spread + amber cohesion)
+pal <- c(
+  ink = "#1C1917",
+  muted = "#57534E",
+  subtle = "#78716C",
+  spread = "#0F766E",
+  coh = "#B45309",
+  grey = "#78716C",
+  light = "#D6D3D1",
+  faint = "#E7E5E4",
+  bg = "#FAFAF9"
+)
+
+# Refined typography: Noto Serif titles, Adwaita Sans (Inter) labels
+theme_editorial <- function(base_size = 10) {
+  theme_minimal(base_size = base_size, base_family = "Adwaita Sans") +
+    theme(
+      plot.background = element_rect(fill = pal[["bg"]], colour = NA),
+      panel.background = element_rect(fill = pal[["bg"]], colour = NA),
+      text = element_text(colour = pal[["ink"]]),
+      plot.title = element_text(
+        family = "Noto Serif",
+        face = "plain",
+        size = 11.8,
+        colour = pal[["ink"]],
+        margin = margin(b = 3)
+      ),
+      plot.title.position = "plot",
+      plot.subtitle = element_text(
+        family = "Adwaita Sans",
+        face = "plain",
+        size = 9.2,
+        colour = pal[["muted"]],
+        margin = margin(b = 8)
+      ),
+      plot.caption = element_text(
+        family = "Adwaita Sans",
+        face = "plain",
+        size = 8.2,
+        colour = pal[["subtle"]],
+        hjust = 0,
+        margin = margin(t = 6)
+      ),
+      plot.caption.position = "plot",
+      strip.text = element_text(
+        family = "Adwaita Sans",
+        face = "plain",
+        size = 9.2,
+        colour = pal[["ink"]],
+        hjust = 0,
+        margin = margin(b = 4)
+      ),
+      axis.title = element_text(size = 9.0, colour = pal[["muted"]]),
+      axis.text = element_text(size = 8.5, colour = pal[["muted"]]),
+      panel.grid.minor = element_blank(),
+      panel.grid.major = element_line(colour = pal[["faint"]], linewidth = 0.3),
+      legend.position = "bottom",
+      legend.background = element_rect(fill = pal[["bg"]], colour = NA),
+      legend.key = element_rect(fill = pal[["bg"]], colour = NA),
+      legend.text = element_text(size = 8.6, colour = pal[["ink"]]),
+      plot.margin = margin(8, 12, 8, 8)
+    )
+}
+
+theme_void_ed <- function(base_size = 10) {
+  theme_void(base_size = base_size, base_family = "Adwaita Sans") +
+    theme(
+      plot.background = element_rect(fill = pal[["bg"]], colour = NA),
+      panel.background = element_rect(fill = pal[["bg"]], colour = NA),
+      text = element_text(colour = pal[["ink"]]),
+      plot.title = element_text(
+        family = "Noto Serif",
+        face = "plain",
+        size = 11.4,
+        colour = pal[["ink"]],
+        margin = margin(b = 3)
+      ),
+      plot.title.position = "plot",
+      plot.subtitle = element_text(
+        family = "Adwaita Sans",
+        face = "plain",
+        size = 8.8,
+        colour = pal[["muted"]],
+        margin = margin(b = 6)
+      ),
+      plot.caption = element_text(
+        family = "Adwaita Sans",
+        face = "plain",
+        size = 8.2,
+        colour = pal[["subtle"]],
+        hjust = 0,
+        margin = margin(t = 6)
+      ),
+      plot.caption.position = "plot",
+      legend.position = "bottom",
+      legend.background = element_rect(fill = pal[["bg"]], colour = NA),
+      legend.text = element_text(size = 8.5, colour = pal[["ink"]]),
+      plot.margin = margin(6, 10, 6, 6)
+    )
+}
+
+# Number formatting helpers
+fmt_num <- function(x, digits = 3L) {
+  sprintf(paste0("%.", digits, "f"), x)
+}
+
+fmt_pp <- function(x) {
+  sprintf("%.1f pp", 100 * x)
+}
+
+fmt_abs_pp <- function(x) {
+  sprintf("%.1f pp", abs(100 * x))
+}
+
+fmt_pct1 <- function(x) {
+  sprintf("%.1f%%", 100 * x)
+}
+
+fmt_pct_base <- function(x) {
+  sprintf("%.0f%%", 100 * x)
+}
+
+fmt_int <- function(x) {
+  format(as.integer(round(x)), big.mark = ",", trim = TRUE)
+}
+
+fmt_p <- function(p) {
+  ifelse(p < 0.001, "< 0.001", sprintf("%.3f", p))
+}
+
+fmt_p_clause <- function(p) {
+  ifelse(p < 0.001, "p < 0.001", sprintf("p = %.3f", p))
+}
+
+fmt_sig_one <- function(p) {
+  if (p < 0.01) {
+    "different from zero at the 1% level"
+  } else if (p < 0.05) {
+    "different from zero at the 5% level"
+  } else {
+    "not different from zero at the 5% level"
+  }
+}
+
+fmt_sig_pair <- function(p1, p2) {
+  p_hi <- max(p1, p2)
+  if (p_hi < 0.01) {
+    "both different from zero at the 1% level"
+  } else if (p_hi < 0.05) {
+    "both different from zero at the 5% level"
+  } else {
+    sprintf("%s and %s", fmt_p_clause(p1), fmt_p_clause(p2))
+  }
+}
+
+fmt_win <- function(w) {
+  y0 <- params$window_anchor + params$window_length * w
+  y1 <- y0 + params$window_length - 1L
+  sprintf("%d\u2013%d", y0, y1)
+}
+
+# Core estimation subsets (K >= 2)
+d5 <- filter(risk_present, k_ge2)
+d5_absent <- filter(risk_absent, k_ge2)
+
+sd_of <- function(m) {
+  scale_params$sd[scale_params$measure == m][[1L]]
+}
+
+# Cleaning, window, and panel scalars
+d6_clean <- filter(gate1$d6, part == "cleaning")
+d6_panel <- filter(gate1$d6, part == "panel")
+n_raw_rows <- d6_clean$rows_before[[1L]]
+n_clean_rows <- tail(d6_clean$rows_after, 1L)
+n_windows <- n_distinct(states$window)
+w_min <- min(states$window)
+w_max <- max(states$window)
+n_regions <- n_distinct(states$region)
+n_techs <- n_distinct(states$tech)
+n_grid <- nrow(panel)
+n_eligible <- d6_panel$n[d6_panel$step == "eligible"][[1L]]
+n_bins_total <- params$n_bins + 1L
+n_bins_fine <- 50L
+
+# Run hand-computed fixture checks in an isolated environment to capture counts
+fx_env <- new.env(parent = globalenv())
+fx_out <- capture.output(
+  source(here("scripts", "check_fixtures.R"), local = fx_env)
+)
+n_fixtures_total <- length(fx_env$results)
+n_fixtures_pass <- sum(unlist(fx_env$results))
+n_fixtures_fail <- sum(!unlist(fx_env$results))
+fixture_lead <- if (n_fixtures_fail == 0L) {
+  sprintf("All %s", fmt_int(n_fixtures_total))
+} else {
+  sprintf("%s of %s", fmt_int(n_fixtures_pass), fmt_int(n_fixtures_total))
+}
+
+# Tercile cutpoints for density on present (K >= 2)
+terc_breaks <- unique(stats::quantile(
+  d5$omega,
+  probs = seq(0, 1, length.out = params$n_terciles + 1L),
+  type = params$quantile_type,
+  names = FALSE
+))
+
+# Plain-language H2 primary version label
+h2_primary_label <- if (h2$primary == "joint") {
+  "H2, Spread and cohesion together"
+} else {
+  "H2, Spread only"
+}
+
+# Shared modelsummary setup (preserved from draft_report.qmd)
+coef_labels <- c(
+  spread_z = "Spread (z)",
+  coh_z = "Cohesion (z)",
+  sigma = "Same-section share (\u03c3)",
+  ell = "Depth (\u2113)",
+  h = "Present at t\u22121 (h)"
+)
+
+gof_drop <- "AIC|BIC|Adj|RMSE"
+
+mean_y_fmt <- function(model) {
+  data.frame(
+    `Mean of outcome` = sprintf("%.3f", mean(fitted(model) + resid(model))),
+    check.names = FALSE
+  )
+}
+
+show_reg_table <- function(models, cols, outcome, sample, density) {
+  rows <- rbind(outcome, sample, density)
+  colnames(rows) <- cols
+  rows <- bind_cols(
+    term = c("Outcome", "Sample", "Density bins"),
+    as_tibble(rows)
+  )
+  modelsummary(
+    set_names(map(models, "fit"), cols),
+    coef_map = coef_labels,
+    fmt = 3,
+    stars = TRUE,
+    gof_function = mean_y_fmt,
+    gof_omit = gof_drop,
+    add_rows = rows,
+    notes = "Note: Regressors marked (z) are scaled in units of one pooled SD across both risk sets. Standard errors clustered by region and technology in parentheses."
+  )
+}
+
+# SD of var after removing that model's own fixed effects and other regressors
+within_sd_model <- function(model, data, var = "spread_z") {
+  d <- data[fixest::obs(model), ]
+  rhs <- setdiff(names(coef(model)), var)
+  f <- as.formula(paste(
+    var, "~", paste(rhs, collapse = " + "), "|",
+    paste(model$fixef_vars, collapse = " + ")
+  ))
+  sd(resid(feols(f, data = d)))
+}
+
+# Within-SD helper and effect-size table via marginaleffects::hypotheses()
+within_sd <- function(data, var) {
+  other <- setdiff(c("spread_z", "coh_z"), var)
+  f <- as.formula(paste(var, "~", other, "+ ell + h | fe_rw + fe_tw + omega_bin"))
+  sd(resid(feols(f, data = data)))
+}
+
+size_effects <- function(model, data, y) {
+  d <- data[fixest::obs(model$fit), ]
+  expand_grid(
+    term = c("spread_z", "coh_z"),
+    move = c("IQR", "within SD")
+  ) |>
+    mutate(
+      step = map2_dbl(term, move, \(v, s) {
+        if (s == "IQR") IQR(d[[v]]) else within_sd(d, v)
+      }),
+      test = map2(term, step, \(v, s) {
+        hypotheses(model$fit, hypothesis = sprintf("%.8f * %s = 0", s, v)) |>
+          as_tibble() |>
+          select(estimate, conf.low, conf.high, p.value)
+      })
+    ) |>
+    unnest(test) |>
+    mutate(
+      outcome = y,
+      base_rate = mean(d[[y]]),
+      relative = estimate / base_rate,
+      .before = 1
+    )
+}
+
+effects <- bind_rows(
+  size_effects(models_A$exit_c5, d5, "exit"),
+  size_effects(models_A$exit_bound_c5, d5, "exit_bound"),
+  size_effects(models_A$lose_c5, d5, "lose"),
+  size_effects(models_B$enter_c5, d5_absent, "enter")
+)
+
+eff_val <- function(o, t, mv, col = "relative") {
+  effects[[col]][effects$outcome == o & effects$term == t & effects$move == mv][[1L]]
+}
+
+s_c5_spread <- within_sd(d5[fixest::obs(models_A$exit_c5$fit), ], "spread_z")
+s_c5_coh <- within_sd(d5[fixest::obs(models_A$exit_c5$fit), ], "coh_z")
+
+# Exploratory density-check regressions shared by Figure R1 and Section 7
+d5x <- d5 |>
+  mutate(
+    log_k = log(K),
+    evenness = spread - log_k,
+    omega_b50 = ntile(omega, n_bins_fine)
+  )
+
+density_checks <- list(
+  "(a) as column 5" = exit ~ spread_z + coh_z + ell + h | fe_rw + fe_tw + omega_bin,
+  "(b) 50 density bins" = exit ~ spread_z + coh_z + ell + h | fe_rw + fe_tw + omega_b50,
+  "(c) + number of supporters" = exit ~ spread_z + coh_z + ell + h | fe_rw + fe_tw + omega_bin + K,
+  "(d) density bin \u00d7 number" = exit ~ spread_z + coh_z + ell + h | fe_rw + fe_tw + omega_bin^K
+) |>
+  map(\(f) feols(f, data = d5x, cluster = ~ region + tech))
+
+# Key primary and exploratory scalars via hypotheses()
+h1_c5_spread <- hypotheses(models_A$exit_c5$fit, hypothesis = "spread_z = 0") |>
+  as_tibble()
+h1_c5_coh <- hypotheses(models_A$exit_c5$fit, hypothesis = "coh_z = 0") |>
+  as_tibble()
+h1_c5b_coh <- hypotheses(models_A$exit_bound_c5$fit, hypothesis = "coh_z = 0") |>
+  as_tibble()
+h1_c7_spread <- hypotheses(models_A$exit_c7$fit, hypothesis = "spread_z = 0") |>
+  as_tibble()
+
+dc_b_spread <- hypotheses(density_checks[["(b) 50 density bins"]], hypothesis = "spread_z = 0") |>
+  as_tibble()
+dc_c_spread <- hypotheses(density_checks[["(c) + number of supporters"]], hypothesis = "spread_z = 0") |>
+  as_tibble()
+dc_d_spread <- hypotheses(density_checks[["(d) density bin \u00d7 number"]], hypothesis = "spread_z = 0") |>
+  as_tibble()
+
+# H2 keep-minus-gain scalars via hypotheses()
+h2_theta_s <- hypotheses(h2$joint$fit, hypothesis = "spread_z_x_D = 0") |>
+  as_tibble()
+h2_theta_c <- hypotheses(h2$joint$fit, hypothesis = "coh_z_x_D = 0") |>
+  as_tibble()
+w_joint_row <- filter(h2$wald, version == "joint")
+
+# Shared Figure 7/8 base frames and tercile-intercept refits (11 bins and 50 bins)
+fig_base <- d5 |>
+  mutate(tercile = quantile_index(omega, params$n_terciles, params)) |>
+  mutate(
+    q_spread = quantile_index(spread, params$n_quintiles, params),
+    q_coh = quantile_index(coh, params$n_quintiles, params),
+    .by = tercile
+  ) |>
+  mutate(
+    tq_spread = paste0("t", tercile, "_q", q_spread),
+    tq_coh = paste0("t", tercile, "_q", q_coh)
+  )
+
+# 50 density bins on the K >= 2 present sample used by Figures 7b and 8b
+fig_base_b50 <- fig_base |>
+  mutate(omega_b50 = ntile(omega, n_bins_fine))
+
+refit <- list(
+  spread = feols(
+    exit ~ i(tq_spread, ref = c("t1_q1", "t2_q1", "t3_q1")) + coh_z + ell + h |
+      fe_rw + fe_tw + omega_bin + tercile,
+    data = fig_base,
+    cluster = ~ region + tech
+  ),
+  coh = feols(
+    exit ~ i(tq_coh, ref = c("t1_q1", "t2_q1", "t3_q1")) + spread_z + ell + h |
+      fe_rw + fe_tw + omega_bin + tercile,
+    data = fig_base,
+    cluster = ~ region + tech
+  )
+)
+
+# Figure 7b: per-tercile reference, 50 density bins
+refit_b50 <- list(
+  spread = feols(
+    exit ~ i(tq_spread, ref = c("t1_q1", "t2_q1", "t3_q1")) + coh_z + ell + h |
+      fe_rw + fe_tw + omega_b50 + tercile,
+    data = fig_base_b50,
+    cluster = ~ region + tech
+  ),
+  coh = feols(
+    exit ~ i(tq_coh, ref = c("t1_q1", "t2_q1", "t3_q1")) + spread_z + ell + h |
+      fe_rw + fe_tw + omega_b50 + tercile,
+    data = fig_base_b50,
+    cluster = ~ region + tech
+  )
+)
+
+refit_coh_t3q5 <- tidy(refit$coh, conf.int = TRUE) |>
+  filter(term == "tq_coh::t3_q5")
+refit_spread_t3q5 <- tidy(refit$spread, conf.int = TRUE) |>
+  filter(term == "tq_spread::t3_q5")
+refit_b50_coh_t3q5 <- tidy(refit_b50$coh, conf.int = TRUE) |>
+  filter(term == "tq_coh::t3_q5")
+refit_b50_spread_t3q5 <- tidy(refit_b50$spread, conf.int = TRUE) |>
+  filter(term == "tq_spread::t3_q5")
+
+# Corner-to-corner difference (Q1 Spread, Q5 coh minus Q5 Spread, Q1 coh in T3)
+corner_gap_test <- function(fit) {
+  b <- names(coef(fit))
+  i_tl <- which(b == "tsc::t3_s1_c5")
+  i_br <- which(b == "tsc::t3_s5_c1")
+  hypotheses(fit, hypothesis = sprintf("b%d - b%d = 0", i_tl, i_br)) |>
+    as_tibble()
+}
+
+# Toy numbers for the density identity box (Section 7)
+toy_denom <- 6
+toy_k_few <- 3L
+toy_phi_strong <- 0.60
+toy_k_many <- 6L
+toy_phi_half <- toy_phi_strong / 2
+toy_omega_few <- (toy_k_few * toy_phi_strong) / toy_denom
+toy_omega_many <- (toy_k_many * toy_phi_half) / toy_denom
+
+# Residual variation after fixed effects and controls (column 5)
+fwl_spread_res <- resid(feols(spread_z ~ ell + h | fe_rw + fe_tw + omega_bin, data = d5), na.rm = FALSE)
+fwl_coh_res <- resid(feols(coh_z ~ ell + h | fe_rw + fe_tw + omega_bin, data = d5), na.rm = FALSE)
+var_retained_spread <- var(fwl_spread_res, na.rm = TRUE) / var(d5$spread_z)
+var_retained_coh <- var(fwl_coh_res, na.rm = TRUE) / var(d5$coh_z)
+r_fwl_sc <- cor(fwl_spread_res, fwl_coh_res, use = "complete.obs")
+vif_fwl_sc <- 1 / (1 - r_fwl_sc^2)
+```
+
+This working-paper summary sets out the idea, measurement, regression design, verification checks, and empirical results of our European patent-specialisation study. Every figure, table, and number is computed directly from the pipeline's `_targets` store built on OECD REGPAT data, with code folded so any step can be inspected. The headline interpretation remains open until the primary results in Section 6 are weighed against the exploratory Spread-versus-density checks in Section 7.
+
+# The idea {#sec-idea}
+
+Regions rarely sustain a technological specialisation in isolation. A region patenting actively in precision instruments typically holds capabilities in nearby optics, electronics, or machining as well. Economic geography usually summarises that local backing with a single scalar — relatedness *density* ($\omega$), the share of a technology's strongly related neighbourhood that a region already holds.
+
+Density counts *how much* related backing sits around a technology, not *how those links are arranged*. Two European specialisations can share the exact same relatedness density while resting on opposite local network structures: one supported by a small, tightly interlinked cluster inside a single patent section, and another drawing evenly across several weakly connected domains. @fig-ego-real shows two actual European specialisations from our REGPAT store that share virtually identical density in the same window yet have very different arrangements of *supporters* ($K$), alongside the global proximity distribution that defines strong links.
+
+```{r}
+#| label: fig-ego-real
+#| fig-width: 7.8
+#| fig-height: 6.1
+#| fig-cap: "Two real European specialisations at matched relatedness density alongside their window's global proximity pruning threshold (OECD REGPAT)."
+
+ego_out <- make_fig_ego_real(risk_present, space_list, params, fmt_win, pal)
+ego_out$plot
+```
+
+::: {.callout-tip title="How to read Figure 1"}
+**The idea.** Panels A and B show two real European specialisations at the same relatedness density ($\omega$) built from contrasting link arrangements; Panel C shows how strong links are selected.
+**Units.** Spokes measure normalised supporter weights $p_{ij}$ (summing to one); amber chords show strong links among supporters; Panel C shows full-sample proximity $\Phi_{ij}$ on $[0, 1]$.
+**Example.** Both cells sit near $\omega =$ `r fmt_num(ego_out$cluster$omega, 2)`, yet Panel A has cohesion `r fmt_num(ego_out$cluster$coh, 2)` versus `r fmt_num(ego_out$bridge$coh, 2)` in Panel B; Panel C keeps only links at or above $\tau =$ `r fmt_num(ego_out$tau, 2)`.
+**Up or down.** More interior chords mean tighter cohesion; more evenly weighted spokes mean higher Spread (≈ number of supporters).
+**Link to the hypotheses.** H1 predicts lower exit for Panel B's arrangement; H1′ predicts lower exit for Panel A's.
+**Guiding question.** How can two regions hold the same density around a technology yet rely on very different local networks?
+:::
+
+In Panel A of @fig-ego-real, region `r ego_out$cluster$region` supports technology `r ego_out$cluster$tech` (`r fmt_win(ego_out$cluster$window)`) through `r ego_out$cluster$K` tightly cross-linked supporters (`r fmt_num(exp(ego_out$cluster$spread), 1)` *effective supporters*, *cohesion* `r fmt_num(ego_out$cluster$coh, 2)`, *same-section share* `r fmt_num(ego_out$cluster$sigma, 2)`). In Panel B, region `r ego_out$bridge$region` supports technology `r ego_out$bridge$tech` at virtually the same density ($\omega =$ `r fmt_num(ego_out$bridge$omega, 2)` vs. `r fmt_num(ego_out$cluster$omega, 2)`), yet draws on `r ego_out$bridge$K` supporters across multiple IPC sections (`r fmt_num(exp(ego_out$bridge$spread), 1)` effective supporters, cohesion `r fmt_num(ego_out$bridge$coh, 2)`, same-section share `r fmt_num(ego_out$bridge$sigma, 2)`). Panel C shows how the top-quartile cutoff ($\tau =$ `r fmt_num(ego_out$tau, 2)`) trims faint co-occurrence links before computing these networks.
+
+This contrast motivates two empirical questions:
+
+- **Q1 (keeping existing specialisations).** At the same relatedness density, does the arrangement of a technology's supporting links predict whether an existing specialisation is kept or lost?
+- **Q2 (keeping versus gaining).** Does arrangement relate differently to keeping an existing specialisation than to gaining a new one?
+
+@tbl-hypotheses maps our four competing predictions onto the regression slopes for *Spread* ($\beta_S$), cohesion ($\beta_C$), and the keeping-versus-gaining contrast ($\theta$). Throughout, results are judged strictly as *consistent with*, *not consistent with*, or *inconclusive* relative to these rows.
+
+| Hypothesis | Idea | Predicted signs |
+|---|---|---|
+| **H1** | Many separate, evenly weighted supporters go with keeping a specialisation, while tightly interlinked supporters share common vulnerabilities | `exit`, column (5): $\beta_S < 0$ and $\beta_C > 0$ |
+| **H1′** | Tightly interlinked supporters reflect deep shared capabilities and go with keeping a specialisation, while spread-out links are shallower | `exit`, column (5): $\beta_S > 0$ and $\beta_C < 0$ |
+| **Mixed** | More or more balanced supporters go with keeping a specialisation, and ties among supporters do not raise exit | `exit`, column (5): $\beta_S < 0$ and $\beta_C \le 0$ |
+| **H2** | Arrangement relates differently to keeping an existing specialisation than to gaining a new one | Stacked model: $\theta \ne 0$ |
+
+: Research hypotheses and their predicted signs in the primary models {#tbl-hypotheses}
+
+::: {.callout-tip title="How to read Table 1"}
+**The idea.** This scorecard maps each competing prediction onto the regression slopes estimated in Section 6; every later result is checked directly against one row here.
+**Units.** Signs apply to standardised regression slopes ($\beta_S, \beta_C$ in probability change per pooled SD) and the stacked keep-minus-gain contrast ($\theta$ in proportional change relative to each outcome's mean).
+**Example.** Primary column (5) has base exit rate `r fmt_pct1(mean(d5$exit))`, so $\beta_S < 0$ means lower exit relative to that rate.
+**Up or down.** Negative slopes on `exit` go with keeping a specialisation; non-zero $\theta$ means keeping and gaining respond differently.
+**Link to the hypotheses.** H1, H1′, and Mixed are mutually exclusive rows for Q1; H2 tests Q2 separately.
+**Guiding question.** Which single row would an observed pair of slopes $(\hat\beta_S, \hat\beta_C)$ be consistent with?
+:::
+
+# Data {#sec-data}
+
+The dataset is built from OECD REGPAT, linking European Patent Office (EPO) applications to NUTS2 inventor regions across `r fmt_int(length(params$keep_prefixes))` European country prefixes and four-digit IPC technology subclasses. Observations are pooled into non-overlapping `r params$window_length`-year windows anchored at `r fmt_win(0L)` ($t = 0$) to smooth annual count noise while keeping the financial crisis inside one window. Multi-region and multi-class patents are split evenly via fractional weight $w_p = 1/(|R_p||I_p|)$ so every patent sums to one.
+
+Starting from `r fmt_int(n_raw_rows)` raw patent-region-technology rows, sequential cleaning (dropping extra-regio `` `r params$drop_region_pattern` `` codes, filtering to the `r fmt_int(length(params$keep_prefixes))` European prefixes, deduplicating, trimming the last `r params$lag_trim_years` years for filing lag, and dropping incomplete boundary windows) retains `r fmt_int(n_clean_rows)` rows (`r fmt_pct1(n_clean_rows / n_raw_rows)`) across `r fmt_int(n_regions)` regions, `r fmt_int(n_techs)` IPC4 classes, and `r fmt_int(n_windows)` complete windows from `r fmt_win(w_min)` to `r fmt_win(w_max)`. Crossing active regions and technologies per window produces `r fmt_int(n_grid)` grid cells, of which `r fmt_int(n_eligible)` (`r fmt_pct1(n_eligible / n_grid)`) meet every panel-eligibility rule (observed at $t-1$ and $t+1$, starting in *present* or *absent*, and having at least one strong technology-space neighbour so $\omega$ is defined).
+
+@tbl-samples reports eligible row counts and transition base rates across both risk sets. Because cohesion requires at least two supporters ($K \ge 2$), the primary survival sample retains `r fmt_int(nrow(d5))` present cells (`r fmt_pct1(nrow(d5) / nrow(risk_present))` of eligible present rows), whereas `r fmt_int(nrow(d5_absent))` absent cells (`r fmt_pct1(nrow(d5_absent) / nrow(risk_absent))`) reach $K \ge 2$. Every coefficient in Section 6 should be read against these base rates: `exit` occurs in `r fmt_pct1(mean(d5$exit))` of primary present cells, whereas full collapse (`lose`) and `enter` occur in only `r fmt_pct1(mean(d5$lose))` and `r fmt_pct1(mean(d5_absent$enter))`.
+
+```{r}
+#| label: tbl-samples
+#| tbl-cap: "Estimation samples and outcome base rates across the present and absent risk sets."
+
+samples_tbl <- bind_rows(
+  risk_present |>
+    summarise(
+      `Risk set` = "Present (all eligible)",
+      Rows = fmt_int(n()),
+      `Exit rate` = fmt_num(mean(exit)),
+      `Exit bound rate` = fmt_num(mean(exit_bound)),
+      `Lose rate` = fmt_num(mean(lose)),
+      `Enter rate` = "\u2014"
+    ),
+  d5 |>
+    summarise(
+      `Risk set` = "Present (K \u2265 2, primary)",
+      Rows = fmt_int(n()),
+      `Exit rate` = fmt_num(mean(exit)),
+      `Exit bound rate` = fmt_num(mean(exit_bound)),
+      `Lose rate` = fmt_num(mean(lose)),
+      `Enter rate` = "\u2014"
+    ),
+  risk_absent |>
+    summarise(
+      `Risk set` = "Absent (all eligible)",
+      Rows = fmt_int(n()),
+      `Exit rate` = "\u2014",
+      `Exit bound rate` = "\u2014",
+      `Lose rate` = "\u2014",
+      `Enter rate` = fmt_num(mean(enter))
+    ),
+  d5_absent |>
+    summarise(
+      `Risk set` = "Absent (K \u2265 2)",
+      Rows = fmt_int(n()),
+      `Exit rate` = "\u2014",
+      `Exit bound rate` = "\u2014",
+      `Lose rate` = "\u2014",
+      `Enter rate` = fmt_num(mean(enter))
+    )
+)
+
+kable(samples_tbl, align = c("l", "r", "r", "r", "r", "r"))
+```
+
+::: {.callout-tip title="How to read Table 2"}
+**The idea.** The table compares eligible cell counts and transition base rates across both risk sets and explains why the $K \ge 2$ sample is primary: cohesion requires at least two supporters.
+**Units.** Row counts are region-technology-window cells; rates are shares between $0$ and $1$.
+**Example.** Primary `exit` occurs in `r fmt_pct1(mean(d5$exit))` of present ($K \ge 2$) cells, whereas `lose` (`r fmt_pct1(mean(d5$lose))`) and `enter` (`r fmt_pct1(mean(d5_absent$enter))`) are over an order of magnitude rarer.
+**Up or down.** Because base rates differ widely, the same probability-point slope is modest against `exit` but large relative to `lose` or `enter` — always compare a coefficient with its base rate.
+**Link to the hypotheses.** H1 and H1′ use the present ($K \ge 2$) row; H2 stacks `lose` and `enter` after scaling each by its own base rate.
+**Guiding question.** Why can a tiny raw coefficient on `lose` or `enter` still represent a large proportional shift?
+:::
+
+# Measurement {#sec-measurement}
+
+## States, outcomes, and the baseline density gradient {#sec-states}
+
+To decide whether region $r$ is specialised in technology $i$ during window $t$, we compute revealed comparative advantage ($\mathrm{RCA}$): the share of technology $i$ in region $r$'s patenting divided by technology $i$'s share across all European regions. Combining $\mathrm{RCA}$ thresholds ($\tau_1 =$ `r params$tau1`, $\tau_0 =$ `r params$tau0`) with a fractional patent-count floor ($c_{\min} =$ `r params$c_min`) prevents small regions with one or two patents from appearing specialised by chance:
+
+$$
+w_p = 1/(|R_p||I_p|), \qquad \mathrm{RCA}_{rit} = \frac{n_{rit}/N_{rt}}{N_{it}/N_t}
+$$
+
+$$
+s_{rit} = \text{present if } \mathrm{RCA}>1,\ n\ge3;\ \text{undefined if } \mathrm{RCA}>1,\ n<3;\ \text{intermediate if } 0.1\le \mathrm{RCA}\le1;\ \text{absent if } \mathrm{RCA}<0.1
+$$
+
+From present at window $t$, three binary outcomes track transitions by $t+1$: **`exit`** (leaving present for any other state — our primary H1 outcome), **`exit_bound`** (moving to *intermediate* or absent, ignoring falls below the patent-count floor to *undefined*), and **`lose`** (full collapse to absent). From absent at $t$, **`enter`** records a jump to present at $t+1$.
+
+@fig-ladder-density pairs the empirical four-state transition ladder (Panel A) with the baseline nonparametric density curve $f(\omega)$ absorbed in our regressions (Panel B). On present cells, `r fmt_pct1(mean(risk_present$exit))` exit overall, `r fmt_pct1(mean(risk_present$exit_bound))` leave present without hitting the count floor (`exit_bound`), and `r fmt_pct1(mean(risk_present$lose))` collapse to absent (`lose`). Meanwhile, Panel B shows how strongly transition probabilities already move with relatedness density $\omega$ alone — both in raw rates and after removing region-window and technology-window fixed effects — showing why controlling nonparametrically for density bins is indispensable before testing arrangement.
+
+```{r}
+#| label: fig-ladder-density
+#| fig-width: 7.8
+#| fig-height: 4.9
+#| fig-cap: "Four-state transition shares (Panel A) and nonparametric relatedness-density gradients absorbed in Column 1 (Panel B)."
+
+make_fig_ladder_density(risk_present, risk_absent, models_A, models_B, params, pal)
+```
+
+::: {.callout-tip title="How to read Figure 2"}
+**The idea.** Panel A defines the four states — present ($\mathrm{RCA} >$ `r params$tau1`, $n \ge$ `r params$c_min`), undefined ($\mathrm{RCA} >$ `r params$tau1`, $n <$ `r params$c_min`), intermediate (`r params$tau0` $\le \mathrm{RCA} \le$ `r params$tau1`), and absent ($\mathrm{RCA} <$ `r params$tau0`) — and shows which arrows count for `exit` (all three downward moves), `exit_bound` (intermediate or absent), `lose` (absent only), and `enter` (absent to present). Panel B plots raw and within-fixed-effect transition rates across density bins.
+**Units.** Panel A labels are transition shares; Panel B shows transition probabilities across `bin_0` and deciles d1–d10.
+**Example.** Across all eligible present cells, `r fmt_pct1(mean(risk_present$exit))` exit overall, compared with `r fmt_pct1(mean(risk_present$lose))` collapsing to absent.
+**Up or down.** Higher density strongly lowers exit and raises entry even after fixed effects.
+**Link to the hypotheses.** Because density alone moves both outcomes strongly, every model holds density bins fixed before testing H1, H1′, or H2.
+**Guiding question.** Why must every regression absorb density nonparametrically before testing link arrangement?
+:::
+
+## Technology space, density, and support structure {#sec-space}
+
+For each window $t$, we map which technologies co-occur across European regions using the binary presence matrix $M$ ($m_{rj} = \mathbb{1}[s_{rjt} = \text{present}]$), co-presence counts $C$, and prevalence counts $u$. Crucially, when evaluating region $r$, we leave region $r$ out ($C^- = C - m_r m_r^\top$, $u^- = u - m_r$) so a region's own portfolio cannot mechanically inflate links among its own technologies. We then keep only the top quartile of positive pairs ($\phi^-_{ij} \ge \tau_t$, shown in Panel C of @fig-ego-real) and compute relatedness density ($\omega_{ri}$ — *the share of $i$'s strong neighbourhood the region already holds*):
+
+$$
+\phi^{-}_{ij} = \frac{C^{-}_{ij}}{\max(u^{-}_i,u^{-}_j)}, \qquad \tau_t = Q_{0.75}\{\Phi_{ij}: i<j,\ \Phi_{ij}>0\}, \qquad \tilde\phi_{ij} = \phi^{-}_{ij}\,\mathbb 1[\phi^{-}_{ij}\ge\tau_t]
+$$
+
+$$
+\omega_{ri} = \frac{\sum_j \tilde\phi_{ij} m_{rj}}{\sum_j \tilde\phi_{ij}}
+$$
+
+Among technology $i$'s present strong supporters ($K$), each supporter receives normalised weight $p_{ij}$. From those weights we compute Spread (*combines how many supporters and how evenly they weigh*, equal to the log of effective supporters $N^{\text{eff}} = 1/\sum_j p_{ij}^2$), cohesion (*how related the supporters are to each other: high = one tight cluster, low = bridges between separate domains*, defined for $K \ge 2$), and same-section share ($\sigma$, controlling for broad one-letter IPC overlap):
+
+$$
+K = |\{j\ne i: m_{rj}=1,\ \tilde\phi_{ij}>0\}|, \qquad p_{ij} = \frac{\tilde\phi_{ij} m_{rj}}{\sum_k \tilde\phi_{ik} m_{rk}}
+$$
+
+$$
+\mathrm{Spread} = -\log\sum_j p_{ij}^2 = \log N^{\text{eff}}, \qquad 1\le N^{\text{eff}}\le K
+$$
+
+$$
+\mathrm{coh} = \frac{\sum_{j\ne k} p_{ij}p_{ik}\tilde\phi_{jk}}{\sum_{j\ne k} p_{ij}p_{ik}} \in [0,1], \qquad \sigma = \sum_j p_{ij}\mathbb 1[\mathrm{sec}(j)=\mathrm{sec}(i)]
+$$
+
+In real REGPAT portfolios, two empirical properties shape how these measures behave inside our regressions. First, because top-quartile pruning keeps strong links in a relatively narrow band, Spread (≈ number of supporters) sits very close to $\log K$ (Panel A of @fig-ident-space, $r =$ `r fmt_num(cor(d5x$log_k, d5x$spread), 2)`). Second, in the variation left after fixed effects and controls — absorbing region × window (`fe_rw`) and technology × window (`fe_tw`) fixed effects, density bins (`omega_bin`), depth $\ell$, and prior presence $h$ (Panel B of @fig-ident-space) — residual Spread and residual cohesion are nearly orthogonal ($r =$ `r fmt_num(r_fwl_sc, 2)`, pairwise VIF $=$ `r fmt_num(vif_fwl_sc, 2)`), yet only `r fmt_pct_base(var_retained_spread)` of Spread's raw variance survives fixed effects compared with `r fmt_pct_base(var_retained_coh)` for cohesion. Both facts preview why realistic within-SD steps and Section 7's supporter-count checks matter so much.
+
+```{r}
+#| label: fig-ident-space
+#| fig-width: 7.8
+#| fig-height: 4.3
+#| fig-cap: "Alignment between Spread and log supporter count (Panel A) and the variation left after fixed effects and controls in column (5) (Panel B) on present cells (K >= 2)."
+
+make_fig_ident_space(
+  d5x,
+  fwl_spread_res,
+  fwl_coh_res,
+  r_fwl_sc,
+  var_retained_spread,
+  var_retained_coh,
+  pal
+)
+```
+
+::: {.callout-tip title="How to read Figure 3"}
+**The idea.** Panel A compares Spread against $\log K$; Panel B shows the variation left in Spread and cohesion after column (5) fixed effects and controls.
+**Units.** Panel A uses natural logs; Panel B uses residuals in pooled-SD units, shaded by cell count.
+**Example.** Spread correlates at `r fmt_num(cor(d5x$log_k, d5x$spread), 2)` with $\log K$ in Panel A, and only `r fmt_pct_base(var_retained_spread)` of Spread's variance survives in Panel B versus `r fmt_pct_base(var_retained_coh)` for cohesion.
+**Up or down.** Points on Panel A's dashed line have perfectly even supporter weights; because Spread barely departs from $\log K$, it behaves like a supporter count. Narrow spread along Panel B's x-axis shows how little variation the model has left to work with.
+**Link to the hypotheses.** Limited remaining variation motivates within-SD effect sizes (Section 6) and supporter-count checks (Section 7).
+**Guiding question.** How much of Spread reflects weight evenness rather than the number of supporters?
+:::
+
+# Models {#sec-models}
+
+Our linear probability model compares two specialisations in the same region and window ($\alpha_{rt}$), the same technology and window ($\delta_{it}$), and the same relatedness density decile ($f(\omega_{rit})$), holding specialisation depth ($\ell_{rit}$) and prior presence ($h_{rit}$) fixed:
+
+$$
+y_{ri,t+1} = \beta_S \mathrm{Spread}^z_{rit} + \beta_C \mathrm{coh}^z_{rit} + \gamma_1 \ell_{rit} + \gamma_2 h_{rit} + f(\omega_{rit}) + \alpha_{rt} + \delta_{it} + \varepsilon_{rit}
+$$
+
+- $y_{ri,t+1}$: binary transition outcome (`exit`, `exit_bound`, or `lose` on present cells; `enter` on absent cells).
+- $\mathrm{Spread}^z_{rit}$ and $\mathrm{coh}^z_{rit}$: Spread and cohesion divided by their pooled standard deviations across both risk sets (`r fmt_num(sd_of("spread"))` and `r fmt_num(sd_of("coh"))`).
+- $\ell_{rit}$: specialisation depth, equal to $\log \mathrm{RCA}_{rit}$ on present cells and $\log(1+\mathrm{RCA}_{rit})$ on absent cells.
+- $h_{rit}$: indicator equal to $1$ if cell $(r, i)$ was already present in window $t-1$.
+- $f(\omega_{rit})$: fixed effects for `bin_0` (zero supporters) plus `r params$n_bins` positive density deciles (`r n_bins_total` bins in total; replaced by unpruned density bins in column (7)).
+- $\alpha_{rt}$ and $\delta_{it}$: region × window (`fe_rw`) and technology × window (`fe_tw`) fixed effects.
+- $\varepsilon_{rit}$: error term, with standard errors clustered two-way by region and technology.
+
+@tbl-model-cols summarises the column progression in Table 1 for `exit` and `lose`; Table 2 estimates columns (1)–(5) for `enter` on absent cells.
+
+| Column | What is added | Question it answers |
+|---|---|---|
+| (1) | Density bins $f(\omega)$ + controls + fixed effects (all eligible) | What is the baseline density gradient before link structure enters? |
+| (2) | Adds `spread_z` on cells with $K \ge 1$ | Does Spread predict exit across all cells where Spread is defined? |
+| (3) | Restricts (2) to $K \ge 2$ | Does restricting to the cohesion-eligible sample change the Spread slope? |
+| (4) | Cohesion `coh_z` alone on $K \ge 2$ | Does cohesion predict exit without Spread in the regression? |
+| (5) | **Primary:** `spread_z` and `coh_z` together on $K \ge 2$ | Do Spread and cohesion jointly predict exit at fixed density (H1 / H1′)? |
+| (6) | Adds same-section share $\sigma$ | Does broad one-letter IPC overlap account for Spread or cohesion? |
+| (7) | Replaces pruned density $f(\omega)$ with unpruned $f(\omega_{\text{full}})$ | Do the slopes change when density counts all positive links instead of top-quartile links? |
+| (5b) | Re-estimates (5) on `exit_bound` | Does cohesion or Spread change when falls below the patent-count floor to undefined are excluded? |
+
+: Column structure of the survival regressions in Table 1 (Table 2 runs columns (1)–(5) for `enter`) {#tbl-model-cols}
+
+::: {.callout-tip title="How to read Table 3"}
+**The idea.** Each row explains what one column adds to the regression and which specific alternative explanation or sample restriction it tests.
+**Units.** Columns differ in regressors, estimation sample (all eligible, $K \ge 1$, or $K \ge 2$), density definition, or outcome (`exit`, `lose`, `enter`, or `exit_bound`).
+**Example.** Moving from column (1) to column (5) restricts the present sample from `r fmt_int(nrow(risk_present))` eligible cells to `r fmt_int(nrow(d5))` cells with $K \ge 2$ so Spread and cohesion enter together.
+**Up or down.** Stability of a slope across columns (2)–(6) and (5b) indicates the estimate does not hinge on sample restriction, broad IPC section overlap, or count-floor exits.
+**Link to the hypotheses.** Column (5) on `exit` is the primary test row for H1, H1′, and Mixed.
+**Guiding question.** What changes between primary column (5) and robustness columns (6), (7), and (5b)?
+:::
+
+To test **H2** (keeping versus gaining), we stack `lose` ($D = 1$, sign-flipped) and `enter` ($D = 0$), dividing each outcome by its own sample mean so both sides measure proportional changes relative to their own base rates and positive values mean favourable outcomes on both sides:
+
+$$
+\tilde y = x^\top\beta + (Dx)^\top\theta + \text{controls}\times D + \text{FE}\times D + \varepsilon, \quad \tilde y = -y^{\text{lose}}/\bar y^{\text{lose}} \ (D=1),\ \ y^{\text{enter}}/\bar y^{\text{enter}} \ (D=0)
+$$
+
+Here $\beta$ gives the proportional gaining slope on absent cells, $\theta$ gives the keep-minus-gain difference, and $\beta + \theta$ gives the proportional keeping slope on present cells. Because the share of absent cells with at least two supporters — which decides the main H2 version — is `r fmt_pct1(gate1$d8$share)`, exceeding the `r fmt_pct_base(params$h2_switch)` switch, **`r h2_primary_label`** is our pre-committed primary H2 test.
+
+# Checks {#sec-checks}
+
+Before reading the main estimates, we check that fixed-effect singleton removal is negligible, that the pipeline's hand-coded H2 Wald test matches standard packages, and that pre-regression diagnostics behave as expected. `r fixture_lead` hand-computed unit fixtures in `scripts/check_fixtures.R` pass without discrepancy. @tbl-checks collects the core verification metrics in one view: `fixest` drops only `r fmt_int(models_A$exit_c5$n_input - as.integer(nobs(models_A$exit_c5$fit)))` singletons out of `r fmt_int(models_A$exit_c5$n_input)` rows in primary column (5), all three implementations of the joint H2 Wald test agree to three decimals, and pre-regression diagnostics flag two features that guide our reading below — the `r fmt_pct1(gate1$d7$share)` share of present cells that fall below the patent-count floor into undefined (motivating `exit_bound`) and the strong correlation after fixed effects between density and Spread (motivating Section 7).
+
+```{r}
+#| label: tbl-checks
+#| tbl-cap: "Pre-results verification summary across singleton drops, H2 Wald implementations, and pre-regression diagnostics [targets: gate1, models_A, models_B, h2]."
+
+w_fixest <- wald(h2$joint$fit, keep = "_x_D$", print = FALSE)
+w_me <- hypotheses(
+  h2$joint$fit,
+  joint = c("spread_z_x_D", "coh_z_x_D"),
+  joint_test = "chisq"
+)
+
+d5_pres_within_sc <- gate1$d5 |>
+  filter(risk == "present", stat == "within_cor", var1 == "spread", var2 == "coh") |>
+  pull(value)
+d5_pres_within_os <- gate1$d5 |>
+  filter(risk == "present", stat == "within_cor", var1 == "omega", var2 == "spread") |>
+  pull(value)
+d5_abs_within_os <- gate1$d5 |>
+  filter(risk == "absent", stat == "within_cor", var1 == "omega", var2 == "spread") |>
+  pull(value)
+
+checks_tbl <- tibble(
+  Check = c(
+    "Singletons dropped in primary exit_c5 (of N input)",
+    "Singletons dropped in enter_c5 (of N input)",
+    "H2 joint Wald chi2 (pipeline / fixest / marginaleffects)",
+    "Exits just below the RCA threshold (boundary band)",
+    "Falls below the patent-count floor (present to undefined)",
+    sprintf(
+      "Share of absent cells with at least two supporters, which decides the main H2 version (switch = %s)",
+      fmt_pct_base(params$h2_switch)
+    ),
+    "Correlation after fixed effects: Spread and cohesion (present)",
+    "Correlation after fixed effects: density and Spread (present / absent)"
+  ),
+  Result = c(
+    sprintf(
+      "%s / %s (%s)",
+      fmt_int(models_A$exit_c5$n_input - as.integer(nobs(models_A$exit_c5$fit))),
+      fmt_int(models_A$exit_c5$n_input),
+      fmt_pct1((models_A$exit_c5$n_input - as.integer(nobs(models_A$exit_c5$fit))) / models_A$exit_c5$n_input)
+    ),
+    sprintf(
+      "%s / %s (%s)",
+      fmt_int(models_B$enter_c5$n_input - as.integer(nobs(models_B$enter_c5$fit))),
+      fmt_int(models_B$enter_c5$n_input),
+      fmt_pct1((models_B$enter_c5$n_input - as.integer(nobs(models_B$enter_c5$fit))) / models_B$enter_c5$n_input)
+    ),
+    sprintf(
+      "%s / %s / %s (%s)",
+      fmt_num(h2$wald$stat[h2$wald$version == "joint"]),
+      fmt_num(w_fixest$stat * w_fixest$df1),
+      fmt_num(w_me$statistic),
+      fmt_p_clause(w_me$p.value)
+    ),
+    fmt_pct1(gate1$d3$share),
+    fmt_pct1(gate1$d7$share),
+    sprintf("%s \u2192 %s", fmt_pct1(gate1$d8$share), h2_primary_label),
+    fmt_num(d5_pres_within_sc),
+    sprintf("%s / %s", fmt_num(d5_pres_within_os), fmt_num(d5_abs_within_os))
+  )
+)
+
+kable(checks_tbl, align = c("l", "r"))
+```
+
+::: {.callout-tip title="How to read Table 4"}
+**The idea.** Each row verifies a specific pipeline risk before reading estimates: singleton rows guard against losing sample under tight fixed effects; the three-way Wald row guards against coding errors in the H2 test; exits just below the RCA threshold guard against boundary noise; falls below the patent-count floor guard against mechanical count-floor exits; the absent $K \ge 2$ share guards against running the joint H2 test on too small a sample; and correlations after fixed effects guard against collinearity between Spread, cohesion, and density.
+**Units.** Counts and shares for dropped rows and transition shares; $\chi^2$ statistics and p-values for H2; Pearson correlations after fixed effects.
+**Example.** Only `r fmt_pct1((models_A$exit_c5$n_input - as.integer(nobs(models_A$exit_c5$fit))) / models_A$exit_c5$n_input)` of `exit_c5` rows are dropped as singletons, whereas `r fmt_pct1(gate1$d7$share)` of present cells fall below the patent-count floor.
+**Up or down.** Small singleton drops and matching Wald values confirm numerical integrity; high density–Spread correlation (`r fmt_num(d5_pres_within_os, 2)`) signals overlap inside coarse density bins.
+**Link to the hypotheses.** The `r fmt_pct1(gate1$d8$share)` absent $K \ge 2$ share selects `r h2_primary_label` for H2; the density–Spread correlation motivates Section 7.
+**Guiding question.** Which diagnostic flags a substantive caveat rather than a clean pass?
+:::
+
+# Results {#sec-results}
+
+::: {.callout-note title="What we have learned so far"}
+1. **Primary column (5) (@tbl-t1a):** Spread (≈ number of supporters) is negative (`r fmt_num(h1_c5_spread$estimate)`, 95% CI [`r fmt_num(h1_c5_spread$conf.low)`, `r fmt_num(h1_c5_spread$conf.high)`]), **consistent with** the Spread half of H1. Cohesion (`r fmt_num(h1_c5_coh$estimate)`, 95% CI [`r fmt_num(h1_c5_coh$conf.low)`, `r fmt_num(h1_c5_coh$conf.high)`]) is `r fmt_sig_one(h1_c5_coh$p.value)` and **not consistent with** H1's positive cohesion prediction.
+2. **Spread behaves like a supporter count (@tbl-density-checks, @fig-fr1; Exploratory):** With density held finely at `r n_bins_fine` bins its slope reverses to `r fmt_num(dc_b_spread$estimate)` (95% CI [`r fmt_num(dc_b_spread$conf.low)`, `r fmt_num(dc_b_spread$conf.high)`]), and with supporters $K$ held fixed it is `r fmt_num(dc_c_spread$estimate)` (95% CI [`r fmt_num(dc_c_spread$conf.low)`, `r fmt_num(dc_c_spread$conf.high)`]), **not consistent with** H1's negative Spread prediction.
+3. **Keeping versus gaining (@tbl-h2, @fig-fr3):** Keeping responds more than gaining in proportional terms on Spread ($\hat\theta_S =$ `r fmt_num(h2_theta_s$estimate)`, 95% CI [`r fmt_num(h2_theta_s$conf.low)`, `r fmt_num(h2_theta_s$conf.high)`]; joint Wald $\chi^2($`r as.integer(w_joint_row$df)`$) =$ `r fmt_num(w_joint_row$stat)`, `r fmt_p_clause(w_joint_row$p_value)`), **consistent with** H2.
+4. **High-density cohesion (@fig-fr4, @fig-topography; Exploratory):** Cohesion is associated with higher exit only in the highest density tercile (Q5 vs. Q1 = `r sprintf("%+.1f pp", 100 * refit_coh_t3q5$estimate)`, 95% CI [`r sprintf("%+.1f", 100 * refit_coh_t3q5$conf.low)`, `r sprintf("%+.1f", 100 * refit_coh_t3q5$conf.high)`] pp), which remains **inconclusive** until tested on a pre-specified specification.
+
+The headline is open; see Section 10.
+:::
+
+## Survival, collapse, and entry tables
+
+We begin with the full pre-specified regression tables estimated with `fixest` and formatted via `modelsummary`. All coefficients on `(z)` regressors represent probability changes per one pooled SD (`r fmt_num(sd_of("spread"))` for Spread, `r fmt_num(sd_of("coh"))` for cohesion), which is a large move relative to the variation left after fixed effects and controls; the figures immediately below rescale these estimates to realistic within-SD and interquartile moves.
+
+@tbl-t1a shows the survival regressions for `exit` (columns (1)–(7)) and `exit_bound` ((5b)), where negative coefficients go with keeping a specialisation against a base exit rate of `r fmt_pct1(mean(d5$exit))`. Both controls behave cleanly throughout: deeper ($\ell$) and previously present ($h$) specialisations exit much less often.
+
+```{r}
+#| label: tbl-t1a
+#| tbl-cap: "Table 1a. Survival linear probability models for exit and exit_bound on the present risk set [target: models_A]."
+
+show_reg_table(
+  c(models_A[paste0("exit_c", 1:7)], models_A["exit_bound_c5"]),
+  cols = c(paste0("(", 1:7, ")"), "(5b)"),
+  outcome = c(rep("exit", 7), "exit_bound"),
+  sample = c("all", "K \u2265 1", rep("K \u2265 2", 6)),
+  density = c(rep("\u03c9", 6), "\u03c9 full", "\u03c9")
+)
+```
+
+::: {.callout-tip title="How to read Table 5 (Table 1a)"}
+**The idea.** Columns (1)–(7) step from baseline density through Spread, cohesion, the primary joint model (5), same-section share (6), and unpruned density (7) on `exit`, plus `exit_bound` in (5b).
+**Units.** Coefficients on `(z)` regressors give the exit probability change per one pooled SD (`r fmt_num(sd_of("spread"))` for Spread, `r fmt_num(sd_of("coh"))` for cohesion) — a large move compared with within-fixed-effect variation.
+**Example.** In column (5), one pooled SD of Spread (≈ number of supporters) goes with `r fmt_num(h1_c5_spread$estimate)` lower `exit`, or `r fmt_pct_base(abs(h1_c5_spread$estimate) / mean(d5$exit))` of the `r fmt_pct1(mean(d5$exit))` base rate.
+**Up or down.** Negative coefficients mean kept (lower exit); both controls ($\ell$ and $h$) should be negative because deeper and established specialisations exit less.
+**Link to the hypotheses.** H1 predicts negative Spread and positive cohesion in (5); H1′ predicts the opposite; Mixed predicts negative Spread and non-positive cohesion.
+**Guiding question.** How does cohesion change between `exit` in (5) and `exit_bound` in (5b)?
+:::
+
+@tbl-t1b estimates the same seven columns for complete collapse (`lose`, base rate `r fmt_pct1(mean(d5$lose))`), and @tbl-t2 estimates columns (1)–(5) for gaining a new specialisation (`enter` on the absent risk set, base rate `r fmt_pct1(mean(d5_absent$enter))`, where positive coefficients go with gaining). Because `lose` is rare, one pooled SD of Spread (≈ number of supporters) (`r fmt_num(coef(models_A$lose_c5$fit)[["spread_z"]])`) exceeds the raw collapse rate itself — a reminder that linear probability slopes per pooled SD stretch over an unrealistically wide step.
+
+```{r}
+#| label: tbl-t1b
+#| tbl-cap: "Table 1b. Full collapse linear probability models for lose on the present risk set [target: models_A]."
+
+show_reg_table(
+  models_A[paste0("lose_c", 1:7)],
+  cols = paste0("(", 1:7, ")"),
+  outcome = rep("lose", 7),
+  sample = c("all", "K \u2265 1", rep("K \u2265 2", 5)),
+  density = c(rep("\u03c9", 6), "\u03c9 full")
+)
+```
+
+::: {.callout-tip title="How to read Table 6 (Table 1b)"}
+**The idea.** The same column progression (1)–(7) as Table 1a, now modelling full collapse (`lose`, from present all the way to absent).
+**Units.** Probability change per one pooled SD — a very large step relative to the rare `r fmt_pct1(mean(d5$lose))` collapse base rate.
+**Example.** In column (5), one pooled SD of Spread (≈ number of supporters) goes with `r fmt_num(coef(models_A$lose_c5$fit)[["spread_z"]])` on `lose`, exceeding the `r fmt_pct1(mean(d5$lose))` base rate; @fig-fr2 rescales this to a realistic within-SD move.
+**Up or down.** Negative coefficients mean kept (less collapse); both controls ($\ell$ and $h$) should be negative.
+**Link to the hypotheses.** Column (5) feeds the keeping half ($D = 1$) of H2 and checks whether the column-5 pattern holds for full collapse.
+**Guiding question.** Why do pooled-SD slopes on `lose` look smaller in raw points yet larger relative to the base rate than on `exit`?
+:::
+
+```{r}
+#| label: tbl-t2
+#| tbl-cap: "Table 2. Entry linear probability models for enter on the absent risk set [target: models_B]."
+
+show_reg_table(
+  models_B,
+  cols = paste0("(", 1:5, ")"),
+  outcome = rep("enter", 5),
+  sample = c("all", "K \u2265 1", rep("K \u2265 2", 3)),
+  density = rep("\u03c9", 5)
+)
+```
+
+::: {.callout-tip title="How to read Table 7 (Table 2)"}
+**The idea.** Columns (1)–(5) mirror Table 1 on the absent risk set, stepping from baseline density to Spread and cohesion together in column (5) for gaining a new specialisation (`enter`).
+**Units.** Entry probability change per one pooled SD, judged against the rare `r fmt_pct1(mean(d5_absent$enter))` entry base rate on $K \ge 2$ absent cells.
+**Example.** In column (5), one pooled SD of Spread (≈ number of supporters) goes with `r fmt_num(coef(models_B$enter_c5$fit)[["spread_z"]])` higher `enter`, or `r fmt_pct_base(coef(models_B$enter_c5$fit)[["spread_z"]] / mean(d5_absent$enter))` of the base rate.
+**Up or down.** Positive coefficients mean gained (higher entry); unlike survival tables, both controls ($\ell$ and $h$) are positive here because cells closer to the RCA threshold or previously present enter more often.
+**Link to the hypotheses.** Column (5) forms the gaining half ($D = 0$) of H2.
+**Guiding question.** How does the proportional size of Spread on `enter` compare with its proportional size on `lose`?
+:::
+
+## Primary column 5 against H1 and specification stability
+
+In primary column (5) of @tbl-t1a, Spread (≈ number of supporters) is `r fmt_num(h1_c5_spread$estimate)` (95% CI [`r fmt_num(h1_c5_spread$conf.low)`, `r fmt_num(h1_c5_spread$conf.high)`], `r fmt_p_clause(h1_c5_spread$p.value)`), `r fmt_sig_one(h1_c5_spread$p.value)` and **consistent with** the Spread half of H1 ($\beta_S < 0$). Cohesion is `r fmt_num(h1_c5_coh$estimate)` (95% CI [`r fmt_num(h1_c5_coh$conf.low)`, `r fmt_num(h1_c5_coh$conf.high)`], `r fmt_p_clause(h1_c5_coh$p.value)`), `r fmt_sig_one(h1_c5_coh$p.value)` and **not consistent with** H1's positive cohesion prediction ($\beta_C > 0$), while turning negative (`r fmt_num(h1_c5b_coh$estimate)`, `r fmt_p_clause(h1_c5b_coh$p.value)`) once falls below the patent-count floor to undefined are excluded in `exit_bound`. Taken on its own, column (5) is **not consistent with** H1′ and **consistent with** the plan's mixed pattern.
+
+Yet two patterns in @fig-fr1 caution against stopping at column (5). Applying the exact same realistic step (one column-5 within-SD move of `r fmt_num(s_c5_spread)` pooled SD) across every row, Spread (≈ number of supporters) stays close to `r fmt_pct_base(eff_val("exit", "spread_z", "within SD", "relative"))` of the exit base rate across columns (2), (3), (5), (6), and (5b), grows larger under unpruned density in (7), and then **reverses sign** in the exploratory Section 7 checks once density is refined to `r n_bins_fine` bins or supporters $K$ is absorbed directly.
+
+```{r}
+#| label: fig-fr1
+#| fig-width: 7.4
+#| fig-height: 5.5
+#| fig-cap: "Estimated Spread effect across Table 1 specifications and Section 7 exploratory density checks for a common column-5 within-SD step (filled) and each model's own within-SD step (hollow) [target: models_A]."
+
+make_fig_fr1(models_A, density_checks, risk_present, d5, d5x, s_c5_spread, within_sd_model, pal)
+```
+
+::: {.callout-tip title="How to read Figure 4"}
+**The idea.** Each row asks the same question — how Spread (≈ number of supporters) relates to `exit` — under a different Table 1 specification (top block) or finer density and supporter-count control (bottom block, exploratory).
+**Units.** Horizontal axis is the percentage change in exit probability relative to each model's base rate, shown for both one common column-5 within-SD step (`r fmt_num(s_c5_spread)` pooled SD, filled circles) and each model's own within-SD step (hollow circles), with 95% intervals.
+**Example.** Primary column (5) sits at `r fmt_pct_base(eff_val("exit", "spread_z", "within SD", "relative"))` of the `r fmt_pct1(mean(d5$exit))` base rate, whereas switching to `r n_bins_fine` density bins moves the estimate across zero to positive.
+**Up or down.** Points left of zero mean lower exit (keeping); stable rows mean robustness, while a sign flip shows the estimate depends on how finely density is held fixed.
+**Link to the hypotheses.** Top-block rows are consistent with H1's negative Spread sign; bottom-block rows are not consistent with it.
+**Guiding question.** Which change in the specification makes the Spread estimate cross zero?
+:::
+
+## How large are the estimated effects?
+
+Because fixed effects absorb `r fmt_pct_base(1 - var_retained_spread)` of Spread's variance, judging magnitudes on realistic steps is essential. @fig-fr2 separates **within-SD moves** (Panel A: one standard deviation of the variation left after fixed effects and controls, `r fmt_num(s_c5_spread)` pooled SD for Spread and `r fmt_num(s_c5_coh)` for cohesion on present cells) from **interquartile moves** (Panel B: moving from the 25th to 75th raw percentile, or from `r fmt_num(exp(quantile(d5$spread, 0.25)), 1)` to `r fmt_num(exp(quantile(d5$spread, 0.75)), 1)` effective supporters on present cells).
+
+Separating the two scales makes both signals legible. For a realistic within-SD move (Panel A), higher Spread (≈ number of supporters) is associated with a `r fmt_pp(eff_val("exit", "spread_z", "within SD", "estimate"))` shift in `exit` (`r fmt_pct_base(eff_val("exit", "spread_z", "within SD", "relative"))` of the `r fmt_pct1(mean(d5$exit))` base rate, 95% CI [`r fmt_pct_base(eff_val("exit", "spread_z", "within SD", "conf.low") / mean(d5$exit))`, `r fmt_pct_base(eff_val("exit", "spread_z", "within SD", "conf.high") / mean(d5$exit))`]), a `r fmt_pct_base(eff_val("lose", "spread_z", "within SD", "relative"))` shift in `lose` (95% CI [`r fmt_pct_base(eff_val("lose", "spread_z", "within SD", "conf.low") / mean(d5$lose))`, `r fmt_pct_base(eff_val("lose", "spread_z", "within SD", "conf.high") / mean(d5$lose))`]), and a `r fmt_pct_base(eff_val("enter", "spread_z", "within SD", "relative"))` shift in `enter` (95% CI [`r fmt_pct_base(eff_val("enter", "spread_z", "within SD", "conf.low") / mean(d5_absent$enter))`, `r fmt_pct_base(eff_val("enter", "spread_z", "within SD", "conf.high") / mean(d5_absent$enter))`]), while cohesion stays within a few percent of zero everywhere. By contrast, stretching the linear model over a full cross-sectional IQR (Panel B) pushes `lose` to `r fmt_pct_base(eff_val("lose", "spread_z", "IQR", "relative"))` of its small base rate (95% CI [`r fmt_pct_base(eff_val("lose", "spread_z", "IQR", "conf.low") / mean(d5$lose))`, `r fmt_pct_base(eff_val("lose", "spread_z", "IQR", "conf.high") / mean(d5$lose))`]).
+
+```{r}
+#| label: fig-fr2
+#| fig-width: 7.6
+#| fig-height: 4.3
+#| fig-cap: "Estimated effects of within-SD identifying moves (Panel A) and cross-sectional interquartile moves (Panel B) across all four outcomes."
+
+make_fig_fr2(effects, pal)
+```
+
+::: {.callout-tip title="How to read Figure 5"}
+**The idea.** Both panels rescale the column-5 slopes for all four outcomes into two step sizes: realistic within-SD moves from the variation left after fixed effects (Panel A) versus cross-sectional interquartile moves (Panel B).
+**Units.** Percentage change relative to each outcome's own base rate, with 95% intervals.
+**Example.** For `lose` (base rate `r fmt_pct1(mean(d5$lose))`), a within-SD Spread move is `r fmt_pct_base(eff_val("lose", "spread_z", "within SD", "relative"))` of the base rate, whereas an IQR move reaches `r fmt_pct_base(eff_val("lose", "spread_z", "IQR", "relative"))`.
+**Up or down.** Values passing −100% in Panel B for rare outcomes show the linear model being stretched outside realistic variation, not a literal negative probability; Panel A is the realistic scale.
+**Link to the hypotheses.** Compares H1/H1′ magnitudes across survival outcomes alongside `enter` for H2.
+**Guiding question.** Why is the within-SD move a better gauge of economic size than the raw interquartile move?
+:::
+
+For reference, the pipeline's descriptive linear-$\omega$ structure-to-density ratios (`ratios` target, no inference) are `r fmt_num(ratios$ratio[ratios$outcome == "lose" & ratios$measure == "spread"], 2)` for Spread and `r fmt_num(ratios$ratio[ratios$outcome == "lose" & ratios$measure == "coh"], 2)` for cohesion on `lose`, versus `r fmt_num(ratios$ratio[ratios$outcome == "enter" & ratios$measure == "spread"], 2)` and `r fmt_num(ratios$ratio[ratios$outcome == "enter" & ratios$measure == "coh"], 2)` on `enter`. Density's coefficient in this specification has the wrong sign for `lose`, so the ratio is not interpretable and is reported for completeness only.
+
+## H2: keeping versus gaining
+
+@tbl-h2 reports the stacked regressions for H2, Spread and cohesion together (primary, because the share of absent cells with at least two supporters exceeds the switch) and H2, Spread only. In H2, Spread and cohesion together, the keep-minus-gain difference on Spread (≈ number of supporters) ($\hat\theta_S =$ `r fmt_num(coef(h2$joint$fit)[["spread_z_x_D"]])`) is `r fmt_sig_one(hypotheses(h2$joint$fit, hypothesis = "spread_z_x_D = 0")$p.value)` (`r fmt_p_clause(hypotheses(h2$joint$fit, hypothesis = "spread_z_x_D = 0")$p.value)`), whereas cohesion ($\hat\theta_C =$ `r fmt_num(coef(h2$joint$fit)[["coh_z_x_D"]])`) is `r fmt_sig_one(hypotheses(h2$joint$fit, hypothesis = "coh_z_x_D = 0")$p.value)`. The joint Wald test ($\chi^2 =$ `r fmt_num(h2$wald$stat[h2$wald$version == "joint"])`, `r fmt_p_clause(h2$wald$p_value[h2$wald$version == "joint"])`) is **consistent with** H2 ($\theta \ne 0$).
+
+```{r}
+#| label: tbl-h2
+#| tbl-cap: "Stacked H2 regressions comparing proportional effects on entry (D = 0) and collapse avoidance (D = 1) [target: h2]."
+
+h2_coef_map <- c(
+  spread_z = "Spread (z) [gain, \u03b2]",
+  coh_z = "Cohesion (z) [gain, \u03b2]",
+  spread_z_x_D = "Spread (z) \u00d7 Keep [\u03b8]",
+  coh_z_x_D = "Cohesion (z) \u00d7 Keep [\u03b8]",
+  ell_d1 = "Depth (\u2113) \u00d7 Keep",
+  ell_d0 = "Depth (\u2113) \u00d7 Gain",
+  h_d1 = "Present at t\u22121 (h) \u00d7 Keep",
+  h_d0 = "Present at t\u22121 (h) \u00d7 Gain"
+)
+
+h2_add_rows <- tibble(
+  term = c("Sample", "Outcome scaling"),
+  "H2, Spread and cohesion together (primary)" = c("K \u2265 2", "y / mean(y), lose flipped"),
+  "H2, Spread only" = c("K \u2265 1", "y / mean(y), lose flipped")
+)
+
+modelsummary(
+  list(
+    "H2, Spread and cohesion together (primary)" = h2$joint$fit,
+    "H2, Spread only" = h2$spread$fit
+  ),
+  coef_map = h2_coef_map,
+  fmt = 3,
+  stars = TRUE,
+  gof_omit = gof_drop,
+  add_rows = h2_add_rows,
+  notes = "Note: Variables marked (z) are scaled in units of one pooled SD. Standard errors clustered by region and technology in parentheses."
+)
+```
+
+::: {.callout-tip title="How to read Table 8"}
+**The idea.** The stacked regression places gaining (`enter`, $D = 0$) and keeping (`-lose`, $D = 1$) in one model so the interaction $\theta$ directly tests whether link structure relates differently to keeping than to gaining.
+**Units.** Outcomes are divided by their own sample means, so coefficients measure proportional changes per one pooled SD relative to each outcome's base rate (`r fmt_pct1(mean(d5_absent$enter))` for `enter`, `r fmt_pct1(mean(d5$lose))` for `lose`).
+**Example.** On Spread (≈ number of supporters), $\hat\theta_S =$ `r fmt_num(coef(h2$joint$fit)[["spread_z_x_D"]])` (`r fmt_p_clause(hypotheses(h2$joint$fit, hypothesis = "spread_z_x_D = 0")$p.value)`) shows a larger proportional response for keeping than for gaining.
+**Up or down.** Positive $\beta$ means higher gaining; positive $\theta$ means a stronger proportional response for keeping. Whether $\theta = 0$ does not depend on the step size, whereas the implied magnitudes do.
+**Link to the hypotheses.** Non-zero $\theta$ (tested jointly by the Wald statistic) is consistent with H2.
+**Guiding question.** Does the keeping-versus-gaining gap come from Spread, cohesion, or both?
+:::
+
+@fig-fr3 translates H2, Spread and cohesion together into sample-specific within-SD moves on a mirrored center-spine chart, placing gaining (`enter`, absent-sample within-SD) on the left and keeping (`-lose`, present-sample within-SD) on the right in identical percentage-of-mean units.
+
+```{r}
+#| label: fig-fr3
+#| fig-width: 7.4
+#| fig-height: 4.1
+#| fig-cap: "Center-spine butterfly comparing proportional effects of one sample-specific within-SD move on gaining (left) versus keeping (right)."
+
+fr3_out <- make_fig_fr3(h2, d5, d5_absent, models_A, models_B, within_sd, fmt_p_clause, pal)
+fr3_gain_s_row <- filter(fr3_out$data, term == "spread_z", side == "gain")
+fr3_keep_s_row <- filter(fr3_out$data, term == "spread_z", side == "keep")
+fr3_gain_s <- fr3_gain_s_row$estimate[[1L]]
+fr3_keep_s <- fr3_keep_s_row$estimate[[1L]]
+fr3_out$plot
+```
+
+::: {.callout-tip title="How to read Figure 6"}
+**The idea.** The chart compares proportional responses to a one-within-SD move on gaining (`enter`, left) versus keeping (avoiding `lose`, right) from the stacked H2 model.
+**Units.** Percentage change relative to each outcome's mean (`r fmt_pct1(mean(d5_absent$enter))` for `enter`, `r fmt_pct1(mean(d5$lose))` for `lose`), evaluated at each sample's own within-SD step, with 95% intervals.
+**Example.** One within-SD move in Spread (≈ number of supporters) goes with `r sprintf("%+.0f%%", fr3_gain_s)` (95% CI [`r sprintf("%+.0f%%", fr3_gain_s_row$conf.low)`, `r sprintf("%+.0f%%", fr3_gain_s_row$conf.high)`]) on gaining versus `r sprintf("%+.0f%%", fr3_keep_s)` (95% CI [`r sprintf("%+.0f%%", fr3_keep_s_row$conf.low)`, `r sprintf("%+.0f%%", fr3_keep_s_row$conf.high)`]) on keeping.
+**Up or down.** Outward movement on the left means a proportional rise in entry; outward movement on the right means a proportional fall in collapse; the difference is $\theta =$ keep $-$ gain. Testing $\theta = 0$ does not depend on step size, whereas these magnitudes do.
+**Link to the hypotheses.** Unequal left and right responses (joint Wald `r fmt_p_clause(h2$wald$p_value[h2$wald$version == "joint"])`) are consistent with H2.
+**Guiding question.** Which measure accounts for the asymmetry between keeping and gaining?
+:::
+
+For a realistic within-SD step, Spread (≈ number of supporters) goes with a `r sprintf("%+.0f%%", fr3_gain_s)` shift in `enter` on the left (95% CI [`r sprintf("%+.0f%%", fr3_gain_s_row$conf.low)`, `r sprintf("%+.0f%%", fr3_gain_s_row$conf.high)`]) versus a `r sprintf("%+.0f%%", fr3_keep_s)` proportional drop in `lose` on the right (95% CI [`r sprintf("%+.0f%%", fr3_keep_s_row$conf.low)`, `r sprintf("%+.0f%%", fr3_keep_s_row$conf.high)`]), while cohesion sits near zero on both sides.
+
+# Is Spread just finer density? *(exploratory)* {#sec-density-check}
+
+*Exploratory (not in the plan).*
+
+::: {.callout-tip title="The density identity (Exploratory)"}
+$$
+\omega_{ri}=\frac{K\times\overline{\tilde\phi}_{\text{supporters}}}{\sum_j\tilde\phi_{ij}}
+$$
+
+- **Idea.** The denominator belongs to the technology. With technology × window fixed effects it is nearly constant (only the leave-one-out step moves it). So holding density finely fixed holds $K \times$ average link strength fixed: more supporters at the same density means weaker links on average.
+- **Example.** A density of `r fmt_num(toy_omega_few, 2)` can come from `r toy_k_few` strong links (average proximity `r fmt_num(toy_phi_strong, 2)`) or from `r toy_k_many` links half as strong (average proximity `r fmt_num(toy_phi_half, 2)`), both over a technology neighbourhood sum of `r toy_denom`.
+- **Link to the results.**
+  - Model (b) compares such pairs.
+  - Models (c) and (d) hold $K$ fixed, so what is left is evenness. Uneven support means one dominant link.
+  - Both point toward "fewer, stronger links go with keeping".
+- **Caveat.** At fixed density the data cannot separate "number of supporters" from "average link strength"; they are two descriptions of the same variation.
+:::
+
+By definition, Spread decomposes additively into supporter count and pure weight balance:
+
+$$
+\mathrm{Spread} = \log K + \log(N^{\text{eff}}/K)
+$$
+
+Because Panel A of @fig-ident-space showed Spread (≈ number of supporters) hugging $\log K$ tightly ($r =$ `r fmt_num(cor(d5x$spread, d5x$log_k), 2)` in @tbl-spread-cor), Table 1's `r n_bins_total` coarse density bins may leave supporter-count differences unabsorbed inside each decile.
+
+```{r}
+#| label: tbl-spread-cor
+#| tbl-cap: "Raw correlations among density, supporter count, Spread, evenness, and cohesion on present cells (K >= 2) [target: risk_present]."
+
+cor_tbl <- d5x |>
+  select(omega, log_k, spread, evenness, coh) |>
+  cor() |>
+  as_tibble(rownames = "Measure") |>
+  mutate(
+    Measure = case_match(
+      Measure,
+      "omega" ~ "Density (\u03c9)",
+      "log_k" ~ "Log supporters (log K)",
+      "spread" ~ "Spread (log N_eff)",
+      "evenness" ~ "Evenness (log(N_eff / K))",
+      "coh" ~ "Cohesion"
+    )
+  ) |>
+  rename(
+    "Density (\u03c9)" = omega,
+    "Log K" = log_k,
+    Spread = spread,
+    Evenness = evenness,
+    Cohesion = coh
+  )
+
+kable(cor_tbl, digits = 2, align = c("l", rep("r", 5)))
+```
+
+::: {.callout-tip title="How to read Table 9 (Exploratory)"}
+**The idea.** This exploratory correlation matrix checks how strongly Spread overlaps with raw supporter count ($\log K$), weight evenness ($\log(N^{\text{eff}}/K)$), density ($\omega$), and cohesion before fixed effects.
+**Units.** Pearson correlation coefficients on $[-1, 1]$ across present cells ($K \ge 2$).
+**Example.** Spread correlates at `r fmt_num(cor(d5x$spread, d5x$log_k), 2)` with $\log K$, compared with `r fmt_num(cor(d5x$spread, d5x$evenness), 2)` with evenness.
+**Up or down.** A correlation near $1$ between Spread and $\log K$ means Spread behaves almost like a supporter count; evenness is the only part of Spread not explained by the count.
+**Link to the hypotheses.** Explains why Section 7 separates supporter count from evenness before interpreting H1's Spread slope.
+**Guiding question.** How much independent information in Spread comes from weight balance rather than supporter count?
+:::
+
+@tbl-density-checks tests this directly on `exit` by tightening density from `r n_bins_total` bins (a) to `r n_bins_fine` bins (b), adding fixed effects for the exact integer supporter count $K$ (c), and interacting density bin with $K$ (d) so Spread varies purely through weight evenness.
+
+```{r}
+#| label: tbl-density-checks
+#| tbl-cap: "Exploratory density and supporter-count checks on exit for present cells (K >= 2) [target: risk_present]."
+
+dc_add_rows <- tibble(
+  term = c("Outcome", "Sample", "Density bins"),
+  "(a) as column 5" = c("exit", "K \u2265 2", sprintf("%d bins (\u03c9)", n_bins_total)),
+  "(b) 50 density bins" = c("exit", "K \u2265 2", sprintf("%d bins (\u03c9)", n_bins_fine)),
+  "(c) + number of supporters" = c("exit", "K \u2265 2", sprintf("%d bins + K", n_bins_total)),
+  "(d) density bin \u00d7 number" = c("exit", "K \u2265 2", sprintf("%d bins \u00d7 K", n_bins_total))
+)
+
+modelsummary(
+  density_checks,
+  coef_map = coef_labels,
+  fmt = 3,
+  stars = TRUE,
+  gof_function = mean_y_fmt,
+  gof_omit = gof_drop,
+  add_rows = dc_add_rows,
+  notes = "Note: Exploratory (not in the plan). Variables marked (z) are scaled in units of one pooled SD. Standard errors clustered by region and technology in parentheses."
+)
+```
+
+::: {.callout-tip title="How to read Table 10 (Exploratory)"}
+**The idea.** This exploratory table tightens density and supporter-count controls step by step on `exit`: (a) repeats column (5) with `r n_bins_total` density bins, (b) refines to `r n_bins_fine` bins, (c) adds fixed effects for exact supporter count $K$, and (d) interacts density bins with $K$ so only weight evenness varies.
+**Units.** Exit probability change per one pooled SD, against the `r fmt_pct1(mean(d5$exit))` base rate.
+**Example.** Moving from (a) to (b) flips Spread from `r fmt_num(h1_c5_spread$estimate)` to `r fmt_num(dc_b_spread$estimate)` (`r fmt_p_clause(dc_b_spread$p.value)`).
+**Up or down.** Negative Spread means more supporters or evenness goes with keeping; a positive sign in (b)–(d) goes with fewer, stronger links (see the density identity box above).
+**Link to the hypotheses.** Negative Spread in (a) is consistent with H1, whereas positive Spread in (b)–(d) is not consistent with H1's Spread prediction.
+**Guiding question.** What does the sign change from (a) to (d) imply about what Spread captures inside coarse versus fine density bins?
+:::
+
+In @tbl-density-checks, refining density to `r n_bins_fine` bins shifts Spread (≈ number of supporters) from `r fmt_num(h1_c5_spread$estimate)` to `r fmt_num(dc_b_spread$estimate)` (`r fmt_p_clause(dc_b_spread$p.value)`), and holding supporters $K$ fixed in (c) and (d) yields `r fmt_num(dc_c_spread$estimate)` and `r fmt_num(dc_d_spread$estimate)` (`r fmt_sig_pair(dc_c_spread$p.value, dc_d_spread$p.value)`). Pure weight evenness at fixed $K$ is therefore **not consistent with** H1's negative Spread prediction, and the sign reversal across (a)–(d) is **consistent with** the negative column-5 estimate tracking supporter-count variation inside coarse density deciles rather than weight evenness at fixed $K$. We keep the headline framing open in Section 10.
+
+# Figure 1 by density tercile *(exploratory)* {#sec-fig1-terciles}
+
+*Exploratory (not in the plan).* To inspect whether arrangement slopes vary across low, medium, and high relatedness density, we split present cells ($K \ge 2$) into `r params$n_terciles` density terciles and `r params$n_quintiles` within-tercile quintiles of Spread (≈ number of supporters, top row) and cohesion (bottom row). Because the stored pipeline fit (`fig1`) omits a tercile intercept — allowing quintile 1 to share a reference across density deciles that straddle tercile boundaries — @fig-fr4 plots both the stored estimates (hollow circles) and a tercile-intercept refit (filled circles) against each quintile's raw mean, with an intuitive top axis in effective supporters ($N^{\text{eff}}$).
+
+```{r}
+#| label: fig-fr4
+#| fig-width: 7.6
+#| fig-height: 5.6
+#| fig-cap: "Exploratory exit probability relative to quintile 1 across Spread and cohesion quintiles within each density tercile, comparing the stored fit and the tercile-intercept refit [targets: fig1, risk_present]."
+
+fr4_out <- make_fig_fr4(fig1, refit, d5, params, pal)
+fr4_t3q5_refit <- fr4_out$data |>
+  filter(panel_key == "spread", version == "Refit", tercile == 3L, quintile == 5L)
+fr4_coh_t3q5 <- fr4_out$data |>
+  filter(panel_key == "coh", version == "Refit", tercile == 3L, quintile == 5L)
+fr4_out$plot
+```
+
+::: {.callout-tip title="How to read the quintile profiles (11 density bins, Exploratory)"}
+**The idea.** This exploratory figure splits present ($K \ge 2$) cells into `r params$n_terciles` density terciles and estimates `exit` across `r params$n_quintiles` within-tercile quintiles of Spread (≈ number of supporters, top) and cohesion (bottom), comparing the stored pipeline model (hollow) with the tercile-intercept refit (filled).
+**Units.** Percentage points relative to quintile 1 *within the same tercile* (diamond at $0$), with 95% intervals; top axis translates Spread into effective supporters ($N^{\text{eff}}$).
+**Example.** In high density, moving from Q1 to Q5 of cohesion goes with `r sprintf("%+.1f pp", fr4_coh_t3q5$estimate)` (95% CI [`r sprintf("%+.1f", fr4_coh_t3q5$conf.low)`, `r sprintf("%+.1f", fr4_coh_t3q5$conf.high)`] pp) on `exit` against the `r fmt_pct1(mean(d5$exit))` base rate.
+**Up or down.** Because every panel is anchored to its own Q1, compare slope shapes across terciles rather than vertical heights; stored and refit points nearly overlap, showing the omitted tercile intercept in `fit_figure1()` barely changes the pattern.
+**Link to the hypotheses.** Exploratory check of whether H1's signs appear only at high density.
+**Guiding question.** Do the Spread and cohesion slopes look similar across low, medium, and high density?
+:::
+
+In @fig-fr4, both models trace the same qualitative shape: profiles are nearly flat at low and medium density, whereas inside the highest density tercile ($\omega >$ `r fmt_num(terc_breaks[3L], 2)`), moving from quintile 1 to quintile 5 of Spread (≈ number of supporters) goes with exit `r sprintf("%.1f pp", fr4_t3q5_refit$estimate)` lower (95% CI [`r sprintf("%+.1f", fr4_t3q5_refit$conf.low)`, `r sprintf("%+.1f", fr4_t3q5_refit$conf.high)`] pp) while moving from quintile 1 to quintile 5 of cohesion goes with exit `r sprintf("%+.1f pp", fr4_coh_t3q5$estimate)` higher (95% CI [`r sprintf("%+.1f", fr4_coh_t3q5$conf.low)`, `r sprintf("%+.1f", fr4_coh_t3q5$conf.high)`] pp), against the `r fmt_pct1(mean(d5$exit))` base rate.
+
+Because Section 7 showed that refining density from `r n_bins_total` to `r n_bins_fine` bins reverses Spread's linear slope, @fig-fr4-b50 re-estimates the tercile quintile profiles with `r n_bins_fine` density bins (`omega_b50`) instead of `r n_bins_total` (`omega_bin`), keeping the original @fig-fr4 unchanged.
+
+```{r}
+#| label: fig-fr4-b50
+#| fig-width: 7.6
+#| fig-height: 5.6
+#| fig-cap: "Exploratory (50 density bins) exit probability relative to quintile 1 across Spread and cohesion quintiles within each density tercile, comparing the stored 11-bin fit with the 50-bin refit [targets: fig1, risk_present]."
+
+fr4_b50_out <- make_fig_fr4(
+  fig1,
+  refit_b50,
+  d5,
+  params,
+  pal,
+  version_labs = c("Stored (11 bins)", "Refit (50 bins)"),
+  subtitle_txt = "Exploratory (50 density bins): stored 11-bin model (hollow) vs. 50-bin refit (filled); diamond = Q1 reference (0 pp)",
+  caption_txt = paste(
+    "Exploratory quintile profiles with 50 density bins (omega_b50) on present cells (K >= 2) [targets: fig1, risk_present].",
+    "95% intervals are two-way clustered by region and technology.",
+    sep = "\n"
+  )
+)
+fr4_b50_s_t1q5 <- fr4_b50_out$data |>
+  filter(panel_key == "spread", version == "Refit (50 bins)", tercile == 1L, quintile == 5L)
+fr4_b50_s_t3q5 <- fr4_b50_out$data |>
+  filter(panel_key == "spread", version == "Refit (50 bins)", tercile == 3L, quintile == 5L)
+fr4_b50_c_t3q5 <- fr4_b50_out$data |>
+  filter(panel_key == "coh", version == "Refit (50 bins)", tercile == 3L, quintile == 5L)
+fr4_b50_out$plot
+```
+
+::: {.callout-tip title="How to read the quintile profiles (50 density bins, Exploratory)"}
+**The idea.** This exploratory check repeats @fig-fr4 after replacing `r n_bins_total` density bins (`omega_bin`) with `r n_bins_fine` density bins (`omega_b50`), holding the stored 11-bin points (hollow) as a visual benchmark beside the 50-bin refit (filled).
+**Units.** Percentage points relative to quintile 1 within the same density tercile (diamond at $0$), with 95% intervals, against the `r fmt_pct1(mean(d5$exit))` base rate.
+**Example.** In high density under `r n_bins_fine` bins, Q5 versus Q1 sits at `r sprintf("%+.1f pp", fr4_b50_s_t3q5$estimate)` (95% CI [`r sprintf("%+.1f", fr4_b50_s_t3q5$conf.low)`, `r sprintf("%+.1f", fr4_b50_s_t3q5$conf.high)`] pp) for Spread (≈ number of supporters) and `r sprintf("%+.1f pp", fr4_b50_c_t3q5$estimate)` (95% CI [`r sprintf("%+.1f", fr4_b50_c_t3q5$conf.low)`, `r sprintf("%+.1f", fr4_b50_c_t3q5$conf.high)`] pp) for cohesion.
+**Up or down.** Vertical separation between hollow and filled points shows how sensitive each quintile profile is to finer density controls.
+**Link to the hypotheses.** Tests whether the exploratory high-density Spread and cohesion patterns survive finer density binning.
+**Guiding question.** Which row moves when density is tightened from `r n_bins_total` to `r n_bins_fine` bins, and which row stays put?
+:::
+
+To see how Spread (≈ number of supporters) and cohesion combine across the full two-dimensional plane without imposing linear additivity, @fig-topography estimates a joint `r params$n_quintiles` $\times$ `r params$n_quintiles` fixed-effect surface of Spread quintiles by cohesion quintiles inside each density tercile, referenced to the median (Q3, Q3) cell of that tercile. Every tile is an estimated `feols` contrast in percentage points (with at least `r fmt_int(min(count(fig_base, tercile, q_spread, q_coh)$n))` observations per tile), comparing low density (tercile 1) directly against high density (tercile 3).
+
+```{r}
+#| label: fig-topography
+#| fig-width: 7.8
+#| fig-height: 4.7
+#| fig-cap: "Exploratory joint 5x5 Spread-by-cohesion exit contrasts in low density versus high density, estimated relative to each tercile's median (Q3, Q3) cell; the mid-density tercile is estimated in the same regression but not shown [target: risk_present]."
+
+topo_out <- make_fig_topography(fig_base, d5, params, pal)
+topo_gap_test <- corner_gap_test(topo_out$fit)
+topo_out$plot
+```
+
+::: {.callout-tip title="How to read the joint quintile surface (11 density bins, Exploratory)"}
+**The idea.** This exploratory figure estimates `exit` across every joint quintile cell of Spread (≈ number of supporters) by cohesion inside low density (Panel A) and high density (Panel B), without assuming additive linear slopes.
+**Units.** Each tile shows the exit probability difference in percentage points relative to the median (Q3, Q3) cell of that same tercile (base exit rate `r fmt_pct1(mean(d5$exit))`); bold tiles differ from zero at the 5% level.
+**Example.** In high density, the top-left tile (Q1 Spread, Q5 cohesion) sits at `r sprintf("%+.1f pp", topo_out$t3_tl)` (95% CI [`r sprintf("%+.1f", topo_out$t3_tl_row$pp_lo)`, `r sprintf("%+.1f", topo_out$t3_tl_row$pp_hi)`] pp) versus `r sprintf("%+.1f pp", topo_out$t3_br)` (95% CI [`r sprintf("%+.1f", topo_out$t3_br_row$pp_lo)`, `r sprintf("%+.1f", topo_out$t3_br_row$pp_hi)`] pp) in the bottom-right tile (Q5 Spread, Q1 cohesion).
+**Up or down.** Across `r 2L * (params$n_quintiles^2 - 1L)` non-reference tiles, about `r sprintf("%.1f", 0.05 * 2 * (params$n_quintiles^2 - 1L))` bold tiles are expected by chance at the 5% level, so read row and column patterns rather than single tiles.
+**Link to the hypotheses.** Exploratory probe of whether high-density exit rises toward low Spread and high cohesion.
+**Guiding question.** Does a consistent row-and-column gradient appear in low density, high density, or both?
+:::
+
+@fig-topography compares the two density regimes without assuming linear additivity. In low density (Panel A), the surface shows no diagonal gradient around (Q3, Q3). In high density (Panel B), exit probabilities tilt along the diagonal — rising to `r sprintf("%+.1f pp", topo_out$t3_tl)` (95% CI [`r sprintf("%+.1f", topo_out$t3_tl_row$pp_lo)`, `r sprintf("%+.1f", topo_out$t3_tl_row$pp_hi)`] pp) in the top-left corner (Q1 Spread, Q5 cohesion) and falling to `r sprintf("%+.1f pp", topo_out$t3_br)` (95% CI [`r sprintf("%+.1f", topo_out$t3_br_row$pp_lo)`, `r sprintf("%+.1f", topo_out$t3_br_row$pp_hi)`] pp) in the bottom-right corner (Q5 Spread, Q1 cohesion), a single-test corner gap of `r sprintf("%.1f pp", 100 * topo_gap_test$estimate)` (95% CI [`r sprintf("%.1f", 100 * topo_gap_test$conf.low)`, `r sprintf("%.1f", 100 * topo_gap_test$conf.high)`] pp, `r fmt_p_clause(topo_gap_test$p.value)`).
+
+To check how much of that joint surface depends on the coarse `r n_bins_total`-bin density control, @fig-topography-b50 re-estimates the exact same `r params$n_quintiles` $\times$ `r params$n_quintiles` surface using `r n_bins_fine` density bins (`omega_b50`), keeping @fig-topography unchanged.
+
+```{r}
+#| label: fig-topography-b50
+#| fig-width: 7.8
+#| fig-height: 4.7
+#| fig-cap: "Exploratory (50 density bins) joint 5x5 Spread-by-cohesion exit contrasts in low density versus high density, estimated relative to each tercile's median (Q3, Q3) cell; the mid-density tercile is estimated in the same regression but not shown [target: risk_present]."
+
+topo_b50_out <- make_fig_topography(
+  fig_base_b50,
+  d5,
+  params,
+  pal,
+  dens_fe = "omega_b50",
+  subtitle_tag = "50 density bins"
+)
+topo_b50_gap_test <- corner_gap_test(topo_b50_out$fit)
+
+# Check whether Spread flattens while high-density cohesion stays above zero under 50 bins
+spread_flattened_b50 <- abs(fr4_b50_s_t3q5$estimate) < abs(fr4_t3q5_refit$estimate)
+coh_t3_rows_b50 <- topo_b50_out$est |>
+  filter(tercile == 3L, qc %in% c(4L, 5L)) |>
+  summarise(mean_top = mean(pp)) |>
+  pull(mean_top)
+coh_stays_pos_b50 <- fr4_b50_c_t3q5$estimate > 0 && coh_t3_rows_b50 > 0
+
+b50_summary_clause <- if (spread_flattened_b50 && coh_stays_pos_b50) {
+  "the high-density cohesion pattern does not depend on how finely density is held"
+} else {
+  sprintf(
+    "refining density to %d bins shifts both high-density profiles (Spread Q5 vs. Q1 moves to %+.1f pp and cohesion Q5 vs. Q1 moves to %+.1f pp)",
+    n_bins_fine,
+    fr4_b50_s_t3q5$estimate,
+    fr4_b50_c_t3q5$estimate
+  )
+}
+
+topo_b50_out$plot
+```
+
+::: {.callout-tip title="How to read the joint quintile surface (50 density bins, Exploratory)"}
+**The idea.** This exploratory check repeats @fig-topography with `r n_bins_fine` density bins (`omega_b50`) instead of `r n_bins_total` (`omega_bin`) to separate the Spread column gradient from the cohesion row gradient inside high density.
+**Units.** Percentage-point exit differences relative to (Q3, Q3) of the same density tercile (base exit rate `r fmt_pct1(mean(d5$exit))`); bold tiles differ from zero at the 5% level.
+**Example.** Under `r n_bins_fine` density bins in high density, the top-left corner sits at `r sprintf("%+.1f pp", topo_b50_out$t3_tl)` (95% CI [`r sprintf("%+.1f", topo_b50_out$t3_tl_row$pp_lo)`, `r sprintf("%+.1f", topo_b50_out$t3_tl_row$pp_hi)`] pp) and the bottom-right corner sits at `r sprintf("%+.1f pp", topo_b50_out$t3_br)` (95% CI [`r sprintf("%+.1f", topo_b50_out$t3_br_row$pp_lo)`, `r sprintf("%+.1f", topo_b50_out$t3_br_row$pp_hi)`] pp).
+**Up or down.** Compare the horizontal Spread gradient and the vertical cohesion gradient directly against @fig-topography; across `r 2L * (params$n_quintiles^2 - 1L)` non-reference tiles, about `r sprintf("%.1f", 0.05 * 2 * (params$n_quintiles^2 - 1L))` bold tiles are expected by chance at 5%.
+**Link to the hypotheses.** Checks whether the exploratory high-density surface reflects residual density inside coarse bins or persists along cohesion rows.
+**Guiding question.** After switching to `r n_bins_fine` density bins, does the remaining contrast run across Spread columns, cohesion rows, or both?
+:::
+
+Comparing @fig-fr4-b50 and @fig-topography-b50 with @fig-fr4 and @fig-topography shows what moves when density is tightened to `r n_bins_fine` bins: at low density, Spread (≈ number of supporters) Q5 versus Q1 turns positive at `r sprintf("%+.1f pp", fr4_b50_s_t1q5$estimate)` (95% CI [`r sprintf("%+.1f", fr4_b50_s_t1q5$conf.low)`, `r sprintf("%+.1f", fr4_b50_s_t1q5$conf.high)`] pp), while at high density Spread flattens from `r sprintf("%+.1f pp", fr4_t3q5_refit$estimate)` (95% CI [`r sprintf("%+.1f", fr4_t3q5_refit$conf.low)`, `r sprintf("%+.1f", fr4_t3q5_refit$conf.high)`] pp) to `r sprintf("%+.1f pp", fr4_b50_s_t3q5$estimate)` (95% CI [`r sprintf("%+.1f", fr4_b50_s_t3q5$conf.low)`, `r sprintf("%+.1f", fr4_b50_s_t3q5$conf.high)`] pp). By contrast, high-density cohesion Q5 versus Q1 moves from `r sprintf("%+.1f pp", fr4_coh_t3q5$estimate)` (95% CI [`r sprintf("%+.1f", fr4_coh_t3q5$conf.low)`, `r sprintf("%+.1f", fr4_coh_t3q5$conf.high)`] pp) to `r sprintf("%+.1f pp", fr4_b50_c_t3q5$estimate)` (95% CI [`r sprintf("%+.1f", fr4_b50_c_t3q5$conf.low)`, `r sprintf("%+.1f", fr4_b50_c_t3q5$conf.high)`] pp), and the high-density corner gap changes to `r sprintf("%.1f pp", 100 * topo_b50_gap_test$estimate)` (95% CI [`r sprintf("%.1f", 100 * topo_b50_gap_test$conf.low)`, `r sprintf("%.1f", 100 * topo_b50_gap_test$conf.high)`] pp, `r fmt_p_clause(topo_b50_gap_test$p.value)`). Together, `r b50_summary_clause`. Because none of the cross-tercile contrasts or joint quintile surfaces were pre-specified in the plan, @fig-fr4, @fig-fr4-b50, @fig-topography, and @fig-topography-b50 remain exploratory leads rather than confirmatory verdicts.
+
+# Limitations {#sec-limitations}
+
+1. **Association, not causation.** Region-by-window and technology-by-window fixed effects absorb broad regional shocks and global technology trends, but unobserved region-technology factors can still co-move with both link structure and survival.
+2. **Spread and density overlap.** On present cells ($K \ge 2$), Spread (≈ number of supporters) correlates at `r fmt_num(cor(d5$spread, d5$omega), 2)` with $\omega$ overall and `r fmt_num(d5_pres_within_os, 2)` after fixed effects, leaving `r fmt_pct_base(var_retained_spread)` of Spread's variance after column-5 controls. Section 7 shows that finer density bins or fixed supporters $K$ reverse Spread's sign.
+3. **Fractional counts follow the European filter.** Weights $w_p = 1/(|R_p||I_p|)$ are formed after `keep_prefixes`, so patents co-invented with non-European regions count fully toward their European regions.
+4. **Count floor.** Excluding the `r fmt_pct1(gate1$d7$share)` of present cells that fall below the patent-count floor to undefined (`exit_bound`) moves cohesion from `r fmt_num(h1_c5_coh$estimate)` (`r fmt_p_clause(h1_c5_coh$p.value)`) to `r fmt_num(h1_c5b_coh$estimate)` (`r fmt_p_clause(h1_c5b_coh$p.value)`).
+5. **Linear probability model with rare outcomes.** For `lose` (base rate `r fmt_pct1(mean(d5$lose))`), pooled-SD and IQR moves exceed the base rate (`r fmt_pct_base(eff_val("lose", "spread_z", "IQR", "relative"))`), whereas within-SD moves (`r fmt_pct_base(eff_val("lose", "spread_z", "within SD", "relative"))`) stay inside plausible bounds.
+6. **Figure 1 by tercile is exploratory.** Cross-tercile differences lack a pre-specified test, and the refit is needed to fix the shared reference across straddling density deciles in `fit_figure1()`.
+7. **The null in H2 is a choice.** Comparing equal *proportional* effects ($\tilde y = -y^{\text{lose}}/\bar y^{\text{lose}}$ versus $y^{\text{enter}}/\bar y^{\text{enter}}$) is one natural scaling convention, not the only definition of symmetry.
+
+# Open calls {#sec-open-calls}
+
+1. **Headline framing after Section 7.** Decide whether the paper frames its main finding around *link arrangement* (investigating why pure weight evenness at fixed $K$ enters positively) or around *related-capability richness beyond coarse density deciles* (high-density heterogeneity and supporter count $K$).
+2. **Pre-specifying a density-regime test.** Decide whether to keep Section 8 descriptive or formally pre-specify a cross-tercile interaction test before estimation.
+3. **Fractional patent weights.** Decide whether to retain post-European-filter weights as a documented limitation or compute $w_p$ across all raw regions prior to `keep_prefixes`.
+4. **Primary effect-size unit.** Decide whether prose leads with within-SD moves (matched to the variation left after fixed effects and controls) alongside IQR moves as secondary context.
+5. **Fixing `fit_figure1()`.** Decide on adding `+ tercile` to `fit_figure1()` in `R/models.R` in the next pipeline round.
+6. **Supporter count versus average link strength.** At fixed density the data cannot separate "number of supporters" from "average link strength"; they are two descriptions of the same variation. Decide whether any follow-up design should model link-strength structure directly alongside density.
+
+::: {.callout-important title="Pre-specified follow-up test (not yet run)"}
+- **Sample:** present risk set, $K \ge 2$.
+- **Outcome:** `exit`.
+- **Regressors:** `spread_z`, `coh_z`, `coh_z × 1[high-density tercile]`, `ell`, `h`.
+- **Fixed effects:** `fe_rw + fe_tw + omega_b50 + tercile`.
+- **Clustering:** by region and technology.
+- **Test:** one Wald test that the interaction equals 0, two-sided, 5% level.
+- **Decision:** the author approves this specification before it is run.
+:::
+
+# Appendix: notation {.appendix #sec-notation}
+
+@tbl-notation summarises every symbol and outcome name used across Sections 1–8.
+
+| Symbol | Name in text | Definition (one line) | Range | Where used |
+|---|---|---|---|---|
+| $r$ | Region | NUTS2 European region | Categorical index | §2–§8 |
+| $i$ | Technology | Focal IPC4 four-digit technology class (neighbours $j, k$) | Categorical index | §2–§8 |
+| $t$ | Window | Non-overlapping three-year time window | Discrete index | §2–§8 |
+| $w_p$ | Patent weight | Fractional weight $1/(\lvert R_p\rvert \lvert I_p\rvert)$ per patent–region–tech cell | $(0, 1]$ | §2, §3.1 |
+| $n_{rit}$ | Fractional count | Sum of fractional patent weights in $(r, i, t)$ | $[0, \infty)$ | §2, §3.1 |
+| $N_{rt}, N_{it}, N_t$ | Patent totals | Window patent sums by region, technology, and overall | $[0, \infty)$ | §3.1 |
+| $\mathrm{RCA}$ | Revealed comparative advantage | $(n_{rit}/N_{rt})/(N_{it}/N_t)$ | $[0, \infty)$ | §3.1 |
+| $s_{rit}$ | Specialisation state | present, undefined, intermediate, or absent | Four states | §3.1 |
+| $M$ ($m_r$) | Presence matrix / vector | Binary indicator $m_{rj} = \mathbb{1}[s_{rjt} = \text{present}]$ | $\{0, 1\}$ | §3.2 |
+| $C, u$ ($C^-, u^-$) | Co-presence & prevalence | Joint presence counts and counts per technology ($-$ leaves region $r$ out) | Integers $\ge 0$ | §3.2 |
+| $\Phi, \phi^-$ | Proximities | Full-sample $\Phi_{ij}$ and leave-one-out $C^-_{ij}/\max(u^-_i, u^-_j)$ | $[0, 1]$ | §3.2 |
+| $\tau_t$ | Pruning threshold | Top-quartile cutoff $Q_{0.75}$ of positive $\Phi_{ij}$ ($i < j$) | $(0, 1]$ | §3.2 |
+| $\tilde\phi_{ij}$ | Pruned proximity | $\phi^-_{ij}\,\mathbb{1}[\phi^-_{ij} \ge \tau_t]$ (zero on diagonal) | $[0, 1]$ | §3.2 |
+| $\omega, \omega_{\text{full}}$ | Density & full density | Share of $i$'s strong (or unpruned) neighbourhood held by region $r$ | $[0, 1]$ | §1–§8 |
+| $K$ | Supporters | Count of present technologies $j \ne i$ with $\tilde\phi_{ij} > 0$ | $\{0, 1, 2, \dots\}$ | §1, §3.2, §7 |
+| $p_{ij}$ | Supporter weight | Normalised weight $\tilde\phi_{ij} m_{rj} / \sum_k \tilde\phi_{ik} m_{rk}$ | $[0, 1]$ | §1, §3.2 |
+| $\mathrm{HHI}$ | Weight concentration | Sum of squared weights $\sum_j p_{ij}^2$ | $[1/K, 1]$ | §3.2 |
+| $N^{\text{eff}}$ | Effective supporters | $1/\mathrm{HHI} = \exp(\mathrm{Spread})$ | $[1, K]$ | §1, §3.2, §8 |
+| $\mathrm{Spread}$ | Spread | $-\log \mathrm{HHI} = \log N^{\text{eff}}$ (superscript $z$ = pooled-SD standardised) | $[0, \log K]$ | §1–§8 |
+| $\mathrm{coh}$ | Cohesion | Weighted mean $\tilde\phi_{jk}$ among distinct supporters ($K \ge 2$) | $[0, 1]$ | §1–§8 |
+| $\sigma$ | Same-section share | Sum of supporter weights $p_{ij}$ in the same IPC section as $i$ | $[0, 1]$ | §3.2, §4, §6 |
+| $\ell_{rit}$ | Depth control | $\log(\mathrm{RCA})$ on present; $\log(1+\mathrm{RCA})$ on absent | $\mathbb{R}$ | §4, §6 |
+| $h_{rit}$ | Lagged presence | Indicator equal to $1$ if cell was present in window $t-1$ | $\{0, 1\}$ | §4, §6 |
+| $D, \tilde y, \theta$ | H2 stacked terms | Keep indicator ($D=1$), mean-scaled outcome ($\tilde y$), keep-minus-gain contrast ($\theta$) | $\{0, 1\}, \mathbb{R}$ | §4, §6 |
+| $\beta_S, \beta_C, \gamma, \alpha, \delta, \varepsilon$ | Regression parameters | Slopes on $\mathrm{Spread}^z, \mathrm{coh}^z$, controls, `fe_rw`, `fe_tw`, clustered error | $\mathbb{R}$ | §4, §6 |
+| `exit`, `exit_bound`, `lose`, `enter` | Outcomes | Any exit from present; non-undefined exit; present $\to$ absent; absent $\to$ present | $\{0, 1\}$ | §3.1, §4, §6 |
+
+: Complete notation reference for all symbols and outcomes used in this document {#tbl-notation}
+
+::: {.callout-tip title="How to read Table 11"}
+**The idea.** This reference table gathers every mathematical symbol, sample measure, regression parameter, and binary outcome name used in Sections 1–8 in one place.
+**Units.** Each row reports the symbol's natural domain or range (binary indicator, integer count, unit interval, or real line).
+**Example.** Effective supporters $N^{\text{eff}} = \exp(\mathrm{Spread})$ ranges from $1$ to $K$, averaging `r fmt_num(mean(exp(d5$spread)), 1)` on the primary present ($K \ge 2$) sample.
+**Up or down.** Use the Definition and Range columns to check what a larger value means before interpreting any regression slope or axis.
+**Link to the hypotheses.** Identifies the exact symbols ($\beta_S$, $\beta_C$, $\theta$) that map estimates onto H1, H1′, Mixed, and H2.
+**Guiding question.** Which section introduces each symbol, and what values can it take?
+:::

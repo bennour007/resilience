@@ -1,0 +1,115 @@
+---
+title: "The structure of related technologies and absorption capacity predicts technological resilience"
+format: pdf
+editor: visual
+editor_options: 
+  chunk_output_type: console
+---
+
+```{r}
+# pipeline parameters (window anchor and length)
+pacman::p_load(tidyverse, gt,  scales, patchwork, knitr)
+source(here::here("R", "config.R"))
+params <- make_params()
+store <- here::here("_targets")
+
+panel <- targets::tar_read(panel, store = store)
+risk_present <- targets::tar_read(risk_present, store = store)
+risk_absent <- targets::tar_read(risk_absent, store = store)
+gate1 <- targets::tar_read(gate1, store = store)
+
+
+# derived measures used throughout
+add_derived <- function(d) {
+  d |>
+    mutate(
+      log_k = if_else(K > 0, log(K), NA_real_),
+      evenness = if_else(K >= 2, spread - log(K), NA_real_)
+    )
+}
+panel <- add_derived(panel)
+risk_present <- add_derived(risk_present)
+risk_absent <- add_derived(risk_absent)
+```
+
+
+## Abstract
+
+## Introduction
+
+In the REC literature there's a common consesus that diversity seems to be a robust predictor of future entry to new activities. 
+This consensus mirrors the idea of path dependency, what an economy can do now determines what it can do tomorrow. 
+The results in the literature are operationalised by the measures of proximity and are mainly focused on two aspects here. 
+First, on future specialisation entries. Second, on what economic and activity factors predict those entries the most. 
+The focus on future specialisation entry is warranted and is now well understood in trade products, patent data, and research topics at different level of geographic granularities. 
+However, what is yet to be relatively settled is the other side of the story. 
+We don't yet have a consensus on what makes an activity survive in an economy, at least not in the context of patents technologies in european territories. 
+This side of the specialisation sroty is more relevant than ever especially for europe given the growing global changes and the decades of deindustrialisation. 
+In this study we aim to shed light on what factors in terms of the technological fabric of a region predicts likelihood of survivng specialisation exits. 
+
+The importance of this question relies on few conceptual ideas, starting from what proximity really measures, to what really matters for a specialisation. 
+Proximity measure the overlap between the needed capabilities and the existent one for a given specialisation. 
+It's a robust predictor of entry to new activities but obsecures mechanisms that actually make an entry possible. 
+We can reduce these mechanisms into two main channels, the first is the absorptive capacity, and the second is scaling capacity. 
+For instance, even if a given activity can be satisfied with the exitent capabilities an economy has, the specialisation is not free. 
+Specialisation requires the economy to be capable to translate that new capability into actual usable input. 
+That means that the knowledge fabric of the economy must have enough momentum to capitalise on the proximity and absorb it into the current activites. 
+And that momentum is exactly the scaling part that's also obscured by proximity measures. 
+Our claim here, is that proximity alone is not sufficient for an economy to diversify into a new specialisation reliably. Simply because as is shown in the literature, entries are rarely consistent over time. Most regions enter and exit the same specialisation frequently. The absorptive capacity of a region capture part of that fluctuation, but the other part lies into the scale of that absorption capacity. 
+Essentially scale and aborption should determine the survival of a new specialisation.  
+
+
+We adopt and adapt two ideas that fits our purpose. 
+First, we decompose the specialisation patterns of regions, not into entry or exits, but into 4 distinct stages. 
+At any time, a technology can be present, absent, in an intermediate stage in between or in an indefined stage. 
+The idea is then, from these 4 stages we can derive plausible transition senarios that not only include exits and entries, but also marginal exits and entries, as well as loss. We define all these transition stages in section #. 
+Second, we focus on quantifying the structure of present technologies in a region that constitute the supporting network of a target technology. 
+The idea here, is to understand how the stregth of these links(how much), and their spread(how many), for the supporting technologies in a region relative to a target technology predict the different defined specialisation stage transitions.   
+
+
+
+## Literature Review
+
+## Data and methods 
+
+To put our claims to test and answer the questions we started this study with in the introduction, we will rely on data from the European Patents Office. 
+We build our main panel by assinging fractional count to each european region in each technology(summarised at the fourth digit of IPC classes) it contributed to with a patent. 
+Then we use those regional counts in each year to construct the specialisation matrix, the presence matrix, and the technology space holding each focal region out of the measurement in each iteration. 
+
+
+The idea here is to hold relatedness density fixed and investigate the structure around the measurement. 
+For instance, with the same density, a region can have many weak links to a target technology, or few strong links to the same target. 
+Similarly, at the same denisty, a the related technologies present in a region can have different arrangements around a target technology. 
+For instance, for the same target technology at the same density and number of related technologies, those related technologies can be tightly related together in the region, or scattered in different cliques. 
+Our aim here, is to understand whether these decompositions of density predict specialisation survival holding density fixed.
+
+In the following, we elaborate in more detail on the consutruction and design of our experiement, we do not claim causality. 
+
+
+### Data 
+
+Our main panel is a joined table that describes the shares of each NUTS2 region in each patent and in each technology at the fourth IPC digit. 
+Those fractional shares are then used to construct the RTA matrix, the region's specialisation in each technology for each observed time window (three years). 
+We then binarise the RTA matricies into four stages of specialisation deriving the presence matrix.
+we follow (cite) approach, where we consider different specialisation stages based on the RTA values: specifically
+
+$$
+s_{rit} =
+\begin{cases}
+\text{present}      & \text{if } \mathrm{RCA} > 1,\ n \ge 3 \\
+\text{undefined}    & \text{if } \mathrm{RCA} > 1,\ n < 3 \\
+\text{intermediate} & \text{if } 0.1 \le \mathrm{RCA} \le 1 \\
+\text{absent}       & \text{if } \mathrm{RCA} < 0.1
+\end{cases}
+$$
+The fractional floor here seperates noisy specialisations patterns from observed present ones. 
+since the RTA is a relative measure, for rare technologies even few fractional patents counts can show a region as specialised. 
+
+
+
+
+
+
+## Results
+
+## Discussion and Conclusion 

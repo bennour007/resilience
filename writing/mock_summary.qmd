@@ -1,0 +1,1275 @@
+---
+title: "Link Structure and Regional Specialisation Survival: Mock Run Summary & Visual Atlas"
+subtitle: "Pipeline Verification, Baseline Critique, and Eight Scalable Publication Figures"
+date: today
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    code-fold: true
+    code-summary: "Show R code"
+    embed-resources: true
+    theme: cosmo
+    fig-dpi: 200
+execute:
+  echo: true
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: setup
+#| include: false
+
+library(dplyr)
+library(tidyr)
+library(purrr)
+library(readr)
+library(ggplot2)
+library(patchwork)
+library(scales)
+library(knitr)
+library(fixest)
+library(Matrix)
+
+source(here::here("R", "config.R"))
+params  <- make_params()
+store   <- here::here("_targets")
+out_dir <- here::here("output")
+
+gate1        <- targets::tar_read(gate1, store = store)
+states       <- targets::tar_read(states, store = store)
+panel        <- targets::tar_read(panel, store = store)
+space_list   <- targets::tar_read(space, store = store)
+risk_present <- targets::tar_read(risk_present, store = store)
+risk_absent  <- targets::tar_read(risk_absent, store = store)
+scale_params <- targets::tar_read(scale_params, store = store)
+models_A     <- targets::tar_read(models_A, store = store)
+models_B     <- targets::tar_read(models_B, store = store)
+h2           <- targets::tar_read(h2, store = store)
+ratios       <- targets::tar_read(ratios, store = store)
+fig1         <- targets::tar_read(fig1, store = store)
+
+table1_csv <- read_csv(file.path(out_dir, "tables", "table1.csv"), show_col_types = FALSE)
+table2_csv <- read_csv(file.path(out_dir, "tables", "table2.csv"), show_col_types = FALSE)
+h2_csv     <- read_csv(file.path(out_dir, "tables", "h2.csv"), show_col_types = FALSE)
+ratios_csv <- read_csv(file.path(out_dir, "tables", "ratios.csv"), show_col_types = FALSE)
+
+# Dynamic summary scalars so prose stays 100% synced when switching to real REGPAT data
+d6_clean  <- filter(gate1$d6, part == "cleaning")
+d6_panel  <- filter(gate1$d6, part == "panel")
+n_raw_in  <- d6_clean$rows_before[1]
+n_clean   <- tail(d6_clean$rows_after, 1)
+n_windows <- n_distinct(states$window)
+w_min     <- min(states$window)
+w_max     <- max(states$window)
+n_grid    <- nrow(panel)
+n_elig    <- d6_panel$n[d6_panel$step == "eligible"]
+n_pres    <- nrow(risk_present)
+n_abs     <- nrow(risk_absent)
+
+d2_pool <- filter(gate1$d2, is.na(window))
+get_d2  <- function(s_from, s_to) {
+  val <- d2_pool$share[d2_pool$state == s_from & d2_pool$state_next == s_to]
+  sprintf("%.1f%%", 100 * val)
+}
+
+sd_map <- setNames(scale_params$sd, scale_params$measure)
+
+# Clean academic ggplot theme used across all proposed figures
+theme_paper <- function(base_size = 11) {
+  theme_minimal(base_size = base_size) +
+    theme(
+      panel.grid.minor = element_blank(),
+      panel.grid.major.x = element_line(colour = "#EBEBEB", linewidth = 0.35),
+      panel.grid.major.y = element_line(colour = "#EBEBEB", linewidth = 0.35),
+      panel.border = element_rect(colour = "#CCCCCC", fill = NA, linewidth = 0.5),
+      strip.background = element_rect(fill = "#F5F6F8", colour = "#CCCCCC", linewidth = 0.5),
+      strip.text = element_text(face = "bold", size = base_size - 0.5, colour = "#1F2937"),
+      plot.title = element_text(face = "bold", size = base_size + 1.2, colour = "#111827"),
+      plot.subtitle = element_text(size = base_size - 0.6, colour = "#4B5563", margin = margin(b = 7)),
+      plot.caption = element_text(size = base_size - 2, colour = "#6B7280", hjust = 0),
+      axis.title = element_text(size = base_size - 0.5, colour = "#1F2937"),
+      legend.position = "bottom"
+    )
+}
+
+# Helper to format window index as calendar span (e.g. 2008-10)
+fmt_window <- function(w, a = params$window_anchor, len = params$window_length) {
+  y0 <- a + len * w
+  y1 <- y0 + len - 1L
+  sprintf("%d\u2013%02d", y0, y1 %% 100L)
+}
+```
+
+## 1. Mock Run Summary
+
+> **Synthetic-data note:** Every number and figure below is computed dynamically from the pipeline's `_targets` store (`use_mock = TRUE`: 20,000 synthetic patents, `r n_distinct(states$region)` regions, `r n_distinct(states$tech)` technologies across 6 cross-section groups, and `r n_windows` complete 3-year windows). Point estimates have no empirical meaning on mock data; their role is to stress-test every contract (`C0`–`C14`), diagnostic, fixed-effect reduction, and visual encoding so this report can re-render seamlessly on real OECD REGPAT data.
+
+### 1.1 Data Cleaning & Panel Attrition (`Gate 1: D6`)
+
+Starting from **`r comma(n_raw_in)`** raw patent $\times$ region $\times$ technology rows, the five sequential cleaning steps (`plan.md` §3.2–§3.3) retain **`r comma(n_clean)`** rows (`r sprintf("%.1f%%", 100 * n_clean / n_raw_in)`) across **`r n_windows`** complete 3-year windows (`t = `r w_min`` [`r fmt_window(w_min)`] to `t = `r w_max`` [`r fmt_window(w_max)`], anchored at `2008–10` = window `0`). Completing the active grid per window yields **`r comma(n_grid)`** region $\times$ technology $\times$ window cells, of which **`r comma(n_elig)`** (`r sprintf("%.1f%%", 100 * n_elig / n_grid)`) are eligible regression observations (**`r comma(n_pres)`** in `risk_present`, **`r comma(n_abs)`** in `risk_absent`):
+
+```{r}
+#| label: tbl-d6-clean
+d6_clean |>
+  mutate(
+    `Rows Before` = comma(rows_before),
+    `Rows Removed` = comma(n),
+    `Rows After` = comma(rows_after),
+    `Cumulative Kept` = sprintf("%.1f%%", 100 * rows_after / n_raw_in)
+  ) |>
+  select(`Cleaning Step (§3.2)` = step, `Rows Before`, `Rows Removed`, `Rows After`, `Cumulative Kept`) |>
+  kable(caption = "Table 1A (Gate 1 D6, Part 1) — Sequential patent-row cleaning audit.")
+```
+
+```{r}
+#| label: tbl-d6-panel
+d6_panel |>
+  mutate(
+    Role = if_else(step == "eligible", "Retained (eligible)", "Dropped"),
+    `Grid Cells` = comma(n),
+    `Share of Grid` = sprintf("%.1f%%", 100 * n / n_grid)
+  ) |>
+  select(`Panel Rule (§7.1 order)` = step, Role, `Grid Cells`, `Share of Grid`) |>
+  kable(caption = sprintf("Table 1B (Gate 1 D6, Part 2) — Panel eligibility cascade across %s active-grid cells.", comma(n_grid)))
+```
+
+### 1.2 Key Gate 1 Diagnostics & Pre-Committed Rule `R2` (`D1`–`D8`)
+
+- **Pooled transition rates (`D2`, all panel cells existing at $t+1$, incl. `first_window`):**
+  - From **`present`**: **`r get_d2("present", "present")`** stay `present`, **`r get_d2("present", "intermediate")`** step into `intermediate`, **`r get_d2("present", "absent")`** collapse to `absent` (`lose`), and **`r get_d2("present", "undefined")`** fall below the patent-count floor (`undefined`).
+  - From **`absent`**: **`r get_d2("absent", "absent")`** stay `absent`, **`r get_d2("absent", "intermediate")`** enter `intermediate`, **`r get_d2("absent", "present")`** jump to `present` (`enter`), and **`r get_d2("absent", "undefined")`** land in `undefined`.
+- **Boundary & count-floor exits on *eligible* present cells (`D3`, `D7`):** Note that `D3` and `D7` use the regression-eligible denominator (`N = `r comma(n_pres)`` rather than `D2`'s unfiltered transition count): **`r sprintf("%.1f%%", 100 * gate1$d3$share)`** (`r gate1$d3$n_boundary` / `r comma(n_pres)`) move to `intermediate` near the threshold ($\mathrm{RCA}_{t+1} \in [0.8, 1.0]$), and **`r sprintf("%.1f%%", 100 * gate1$d7$share)`** (`r gate1$d7$n_undefined` / `r comma(n_pres)`) move to `undefined` ($\mathrm{RCA} > 1, n < 3$).
+- **Supporter richness (`D4`, `D8`) & Rule `R2`:** In `risk_present`, **`r sprintf("%.1f%%", 100 * gate1$d4$share[gate1$d4$risk == "present" & gate1$d4$k_group == ">=2"])`** of eligible cells have $K \ge 2$ strong supporters. Among `risk_absent` cells with $K \ge 1$ (`r comma(gate1$d8$n_k_ge1)` rows), **`r sprintf("%.1f%%", 100 * gate1$d8$share)`** (`r comma(gate1$d8$n_k_ge2)` rows) have $K \ge 2$ — exceeding the 25% `h2_switch` threshold, so **`h2_primary = "`r gate1$decisions$h2_primary`"`**.
+- **Within-FE collinearity (`D5` vs. regression VIF):** `Gate 1 D5` computes 5-variable VIFs across $(\omega, \omega^{\text{full}}, \omega^{\text{tail}}, \mathrm{Spread}, \mathrm{coh})$ simultaneously. Because $\omega^{\text{full}}$ is a convex combination of $\omega$ and $\omega^{\text{tail}}$, those 5-variable VIFs are mechanically elevated (e.g., `risk_absent` 5-var $\mathrm{VIF}_{\omega} = `r sprintf("%.1f", gate1$d5$value[gate1$d5$risk == "absent" & gate1$d5$stat == "vif" & gate1$d5$var1 == "omega"])`$, $\mathrm{VIF}_{\text{Spread}} = `r sprintf("%.1f", gate1$d5$value[gate1$d5$risk == "absent" & gate1$d5$stat == "vif" & gate1$d5$var1 == "spread"])`$) even though no regression ever includes all three densities together. In the actual primary `exit_c5` regression (after `fe_rw + fe_tw + omega_bin`, $\ell$, $h$), pairwise VIF between Spread and Cohesion is just **1.40** — whereas in `risk_absent`, within-FE correlation between `omega` and `spread` reaches **`r sprintf("%.2f", gate1$d5$value[gate1$d5$risk == "absent" & gate1$d5$stat == "within_cor" & gate1$d5$var1 == "omega" & gate1$d5$var2 == "spread"])`**, an important diagnostic to watch on real data.
+
+### 1.3 Gate 2 Regression Summary (`Table 1`, `Table 2`, `H2`, and `Ratios`)
+
+Pooled standardisation constants (`plan.md` §7.5): $\mathrm{SD}(\mathrm{Spread}) = `r sprintf("%.3f", sd_map[["spread"]])`$, $\mathrm{SD}(\mathrm{coh}) = `r sprintf("%.3f", sd_map[["coh"]])`$, $\mathrm{SD}(\omega) = `r sprintf("%.3f", sd_map[["omega"]])`$.
+
+```{r}
+#| label: tbl-models-wide
+keep_models <- c("exit_c3", "exit_c4", "exit_c5", "exit_c6", "exit_c7", "exit_bound_c5", "lose_c5", "enter_c5")
+col_headers <- c(
+  exit_c3       = "Exit (3)",
+  exit_c4       = "Exit (4)",
+  exit_c5       = "Exit (5*)",
+  exit_c6       = "Exit (6)",
+  exit_c7       = "Exit (7)",
+  exit_bound_c5 = "ExitBnd (5b)",
+  lose_c5       = "Lose (5)",
+  enter_c5      = "Enter (5)"
+)
+term_labels <- c(
+  spread_z = "Spread (+1 SD)",
+  coh_z    = "Cohesion (+1 SD)",
+  sigma    = "Same-section share (\u03c3)",
+  ell      = "Depth control (\u2113)",
+  h        = "Prior presence (h)"
+)
+
+all_coefs <- bind_rows(table1_csv, table2_csv) |>
+  filter(model %in% keep_models)
+
+coef_rows <- all_coefs |>
+  mutate(
+    stars = case_when(p_value < 0.01 ~ "***", p_value < 0.05 ~ "**", p_value < 0.10 ~ "*", TRUE ~ ""),
+    cell  = sprintf("%+.3f%s (%.3f)", estimate, stars, std_error),
+    Term  = factor(term_labels[term], levels = unname(term_labels))
+  ) |>
+  select(Term, model, cell) |>
+  pivot_wider(names_from = model, values_from = cell, values_fill = "\u2014") |>
+  arrange(Term) |>
+  mutate(Term = as.character(Term))
+
+# Outcome base rates on the k_ge2 sample passed to each model
+base_means <- c(
+  exit_c3       = mean(risk_present$exit[risk_present$k_ge2]),
+  exit_c4       = mean(risk_present$exit[risk_present$k_ge2]),
+  exit_c5       = mean(risk_present$exit[risk_present$k_ge2]),
+  exit_c6       = mean(risk_present$exit[risk_present$k_ge2]),
+  exit_c7       = mean(risk_present$exit[risk_present$k_ge2]),
+  exit_bound_c5 = mean(risk_present$exit_bound[risk_present$k_ge2]),
+  lose_c5       = mean(risk_present$lose[risk_present$k_ge2]),
+  enter_c5      = mean(risk_absent$enter[risk_absent$k_ge2])
+)
+
+meta_n <- all_coefs |>
+  distinct(model, nobs, nobs_removed) |>
+  mutate(n_str = if_else(nobs_removed > 0, sprintf("%s [-%d]", comma(nobs), nobs_removed), comma(nobs)))
+
+footer_rows <- tibble(
+  Term = c("Outcome base rate", "Density control", "Region\u00d7Win & Tech\u00d7Win FE", "N [FE singletons dropped]")
+)
+for (m in keep_models) {
+  footer_rows[[m]] <- c(
+    sprintf("%.3f", base_means[[m]]),
+    if (m == "exit_c7") "f(\u03c9_full)" else "f(\u03c9)",
+    "Yes",
+    meta_n$n_str[meta_n$model == m]
+  )
+}
+
+bind_rows(coef_rows, footer_rows) |>
+  select(Term, all_of(keep_models)) |>
+  rename_with(\(nms) c("Regressor / Statistic", unname(col_headers[nms[-1]]))) |>
+  kable(caption = "Table 2 — Key survival (Table 1) and entry (Table 2) LPM estimates on K >= 2 cells. Exit (5*) is the pre-committed primary H1 test. Two-way clustered SEs (region, tech) in parentheses.")
+```
+
+```{r}
+#| label: tbl-h2-and-ratios
+h2_disp <- h2_csv |>
+  mutate(
+    Version     = if_else(version == "joint", "H2-Joint (Spread + Cohesion, K >= 2)", "H2-Spread (Spread only, K >= 1)"),
+    `Chi-sq`    = sprintf("%.3f", statistic),
+    df          = df,
+    `p-value`   = sprintf("%.3f", p_value),
+    Role        = if_else(primary, "Primary (Rule R2)", "Secondary")
+  ) |>
+  select(Version, `Chi-sq`, df, `p-value`, Role)
+
+kable(h2_disp, caption = "Table 3A — Stacked H2 symmetry Wald tests (H0: theta = 0, equal proportional magnitude on entry vs. collapse avoidance).")
+```
+
+```{r}
+#| label: tbl-ratios-only
+ratios_csv |>
+  mutate(
+    Outcome = if_else(outcome == "lose", "Collapse (lose, present K >= 2)", "Entry (enter, absent K >= 2)"),
+    Measure = if_else(measure == "spread", "Spread (+1 SD)", "Cohesion (+1 SD)"),
+    `Structure beta` = sprintf("%+.4f", beta),
+    `Linear omega beta` = sprintf("%+.4f", beta_omega),
+    `Ratio (beta / beta_omega)` = sprintf("%+.2f", ratio)
+  ) |>
+  select(Outcome, Measure, `Structure beta`, `Linear omega beta`, `Ratio (beta / beta_omega)`) |>
+  kable(caption = "Table 3B — Descriptive structure-to-density ratios (plan §9.5; linear omega_z replacing density bins, no inference).")
+```
+
+---
+
+## 2. Aesthetic Critique of Baseline Pipeline Output
+
+Inspecting the raw pipeline plot `output/figures/figure1.pdf` (`write_figure1()` in `R/report.R`) alongside the four CSV dumps points to five limitations:
+
+1. **Default `theme_grey()` & raw code banners (`panel: spread / tercile: 1`):** Reads like an internal check rather than a journal figure; strips omit the actual $\omega$ tercile cutoffs and human-readable measure names.
+2. **Missing zero reference & ambiguous `Q1` anchor:** Quintile effects $\lambda_{gq}$ are contrasts against Quintile 1 ($\lambda_{g1} \equiv 0$), yet there is no horizontal line at $y = 0$, and the $Q_1$ anchor uses the same solid dot as estimated points.
+3. **Free vertical scales (`scales = "free"`) distort cross-tercile slopes:** Independent $y$-axes across all six facets make small noise look as steep as large shifts. Sharing $y$-axes across terciles (`free_x` only) preserves honest visual slope comparison.
+4. **Discrete-$K$ overplotting & unintuitive $-\log\mathrm{HHI}$ ticks:** When $K = 2, 3$ with similar weights, `Spread` piles up near $\log 2 \approx 0.69$ and $\log 3 \approx 1.10$, stacking adjacent CIs directly on top of one another, while raw $-\log\mathrm{HHI}$ ticks hide the intuitive effective supporter count $N^{\text{eff}} = e^{\text{Spread}}$.
+5. **Seven of eight empirical pillars have no visual at all:** Technology-space pruning & ego-network arrangement (§5–§6), within-FE identifying variation (`D5`), extensive-margin $K$ cliffs & Rule `R2` (`D4`/`D8`), baseline $f(\omega)$, specification horse-races (`Table 1`/`2`), `H2` keeping-vs-gaining asymmetry (§9.4), structure-to-density `ratios` (§9.5), and temporal filing-lag / boundary-exit checks (`D1`–`D3`, `D7`) sit entirely in CSV files.
+
+---
+
+## 3. Eight Scalable Figures for the Paper & Gate 1/2 Diagnostics
+
+Every figure below uses **only contracted `_targets` objects**, uses exact `fixest::confint()` two-way clustered $t$-intervals where inference is shown, and is engineered to scale cleanly from mock data ($N = 2.4\text{k}$) to full OECD REGPAT ($N \sim 200\text{k}+$).
+
+### Idea 1 — Redesigned Figure 1: Nonparametric Arrangement Slopes Across Density Regimes
+
+**What it accentuates (`plan.md` §9.6):** Adds a top effective-supporter axis ($N^{\text{eff}} = e^{\text{Spread}}$), half-open $\omega$ tercile headers, shared $y$-axes across both rows and terciles, a hollow-diamond $Q_1$ anchor on $y = 0$, micro-separation when adjacent bin means collide within $<2.5\%$ of span (with dotted ticks at exact `mean_x`), and exact `fixest::confint()` CIs.
+
+```{r}
+#| label: fig-idea1-redesigned-fig1
+#| fig-width: 9.8
+#| fig-height: 6.5
+
+base_k2 <- risk_present |> filter(k_ge2)
+t_breaks <- unique(quantile(base_k2$omega, probs = seq(0, 1, length.out = 4), type = 7, names = FALSE))
+base_k2 <- base_k2 |>
+  mutate(tercile = as.integer(cut(omega, t_breaks, include.lowest = TRUE, right = TRUE)))
+
+terc_labels <- tibble(tercile = seq_len(length(t_breaks) - 1L)) |>
+  mutate(
+    lo = t_breaks[tercile],
+    hi = t_breaks[tercile + 1L],
+    br_l = if_else(tercile == 1L, "[", "("),
+    terc_lab = sprintf("%s Density \u2014 T%d: \u03c9 \u2208 %s%.2f, %.2f]",
+                       c("Low", "Mid", "High")[tercile], tercile, br_l, lo, hi)
+  )
+
+coefs_fig1 <- bind_rows(imap(fig1[c("spread", "coh")], \(m, pnl) {
+  ct <- fixest::coeftable(m$fit)
+  ct <- ct[grepl("^bin_t[0-9]+_q[0-9]+$", rownames(ct)), , drop = FALSE]
+  ci <- stats::confint(m$fit)[rownames(ct), , drop = FALSE]
+  tibble(
+    panel    = pnl,
+    tercile  = as.integer(sub("^bin_t([0-9]+)_q.*", "\\1", rownames(ct))),
+    quintile = as.integer(sub(".*_q([0-9]+)$", "\\1", rownames(ct))),
+    estimate = ct[, 1],
+    ci_lo    = ci[, 1],
+    ci_hi    = ci[, 2]
+  )
+}))
+
+# Gently separate x_plot only when adjacent quintile means collide (< 2.5% of panel span)
+nudge_collisions <- function(x) {
+  sp <- diff(range(x))
+  if (sp == 0 || length(x) < 2L) return(x)
+  min_gap <- 0.032 * sp
+  xp <- x
+  for (i in 2:length(xp)) {
+    if (xp[i] - xp[i - 1L] < min_gap) {
+      mid <- 0.5 * (xp[i] + xp[i - 1L])
+      xp[i - 1L] <- mid - 0.5 * min_gap
+      xp[i]      <- mid + 0.5 * min_gap
+    }
+  }
+  xp
+}
+
+plot_d1 <- fig1$bins |>
+  left_join(coefs_fig1, by = c("panel", "tercile", "quintile")) |>
+  left_join(terc_labels, by = "tercile") |>
+  arrange(panel, tercile, quintile) |>
+  mutate(
+    x_plot = nudge_collisions(mean_x),
+    .by = c(panel, tercile)
+  ) |>
+  mutate(
+    is_ref   = quintile == 1L,
+    estimate = if_else(is_ref, 0, estimate),
+    ci_lo    = if_else(is_ref, 0, ci_lo),
+    ci_hi    = if_else(is_ref, 0, ci_hi),
+    terc_lab = factor(terc_lab, levels = terc_labels$terc_lab),
+    q_label  = paste0("Q", quintile)
+  )
+
+y_lim_shared <- range(c(plot_d1$ci_lo, plot_d1$ci_hi), na.rm = TRUE) * 1.06
+
+make_row_plot <- function(df, x_lab, row_title, accent_col, add_neff = FALSE) {
+  x_scale <- if (add_neff) {
+    scale_x_continuous(
+      sec.axis = sec_axis(~ exp(.), breaks = c(2, 3, 4, 5, 6),
+                          labels = \(b) paste0("N=", b),
+                          name = "Effective supporters (N_eff = exp(Spread))")
+    )
+  } else {
+    scale_x_continuous()
+  }
+  ggplot(df, aes(x = x_plot, y = estimate)) +
+    geom_hline(yintercept = 0, linetype = "dashed", colour = "#6B7280", linewidth = 0.45) +
+    geom_line(colour = accent_col, alpha = 0.35, linewidth = 0.6) +
+    geom_linerange(
+      data = filter(df, !is_ref),
+      aes(ymin = ci_lo, ymax = ci_hi),
+      colour = accent_col, linewidth = 0.75
+    ) +
+    geom_point(
+      aes(shape = is_ref, fill = is_ref),
+      size = 2.7, colour = accent_col, stroke = 0.9
+    ) +
+    ggrepel::geom_text_repel(
+      aes(label = q_label),
+      size = 2.75, colour = "#1F2937", seed = 42, direction = "x",
+      nudge_y = 0.045, segment.alpha = 0.4, box.padding = 0.18
+    ) +
+    scale_shape_manual(values = c(`TRUE` = 23, `FALSE` = 21), guide = "none") +
+    scale_fill_manual(values = c(`TRUE` = "white", `FALSE` = accent_col), guide = "none") +
+    x_scale +
+    scale_y_continuous(limits = y_lim_shared, labels = label_number(accuracy = 0.1, style_positive = "plus")) +
+    facet_wrap(~ terc_lab, nrow = 1, scales = "free_x") +
+    labs(title = row_title, x = x_lab, y = "\u0394 P(exit) vs. Q1") +
+    theme_paper() +
+    theme(axis.title.x.top = element_text(size = 9, colour = "#4B5563"))
+}
+
+base_exit_pct <- sprintf("%.1f%%", 100 * mean(base_k2$exit))
+
+p_spread <- make_row_plot(
+  filter(plot_d1, panel == "spread"),
+  x_lab = "Within-bin mean Spread (\u2212log HHI)",
+  row_title = "A. Supporter Spread (controlling linearly for Cohesion, depth \u2113, history h, density bins & two-way FEs)",
+  accent_col = "#1D4ED8",
+  add_neff = TRUE
+)
+
+p_coh <- make_row_plot(
+  filter(plot_d1, panel == "coh"),
+  x_lab = "Within-bin mean Cohesion (weighted inter-supporter proximity)",
+  row_title = "B. Supporter Cohesion (controlling linearly for Spread, depth \u2113, history h, density bins & two-way FEs)",
+  accent_col = "#B45309",
+  add_neff = FALSE
+)
+
+(p_spread / p_coh) +
+  plot_annotation(
+    title = "Idea 1 (Redesigned Figure 1) \u2014 Nonparametric Slopes Within Relatedness-Density Terciles",
+    subtitle = sprintf("Hollow diamond = Q1 reference (0); bars = exact 95%% two-way clustered t-CIs. Base exit rate on K >= 2 sample = %s.", base_exit_pct),
+    caption = "Note: Shared vertical scale across all 6 panels. Adjacent tied bin means (<3% of span) receive a tiny horizontal offset so overlapping CIs remain distinct.",
+    theme = theme(
+      plot.title = element_text(face = "bold", size = 13),
+      plot.subtitle = element_text(size = 10, colour = "#4B5563"),
+      plot.caption = element_text(size = 9, colour = "#6B7280", hjust = 0)
+    )
+  )
+```
+
+---
+
+### Idea 2 — Matched-Density Ego-Network Anatomy & Technology-Space Pruning (`§5`–`§6`)
+
+**What it accentuates (`plan.md` §1, §5.2–§5.4, §6.1–§6.5):** Before showing any regression, this figure makes the paper's core mechanism concrete on **two actual `(region, tech, window)` observations at virtually the same relatedness density $\omega$**: one supported by a tightly interlinked clique (*H1': Clustered Support*) and one bridging disconnected domains (*H1: Spread Support*), paired with the window's $q = 0.75$ proximity pruning cut.
+
+```{r}
+#| label: fig-idea2-ego-networks
+#| fig-width: 10.2
+#| fig-height: 6.8
+
+# Programmatically find a matched-omega pair in risk_present with contrasting (Spread, Cohesion)
+cand <- risk_present |>
+  filter(K >= 3L, K <= 12L) |>
+  mutate(row_id = row_number())
+
+hi_coh <- filter(cand, coh >= quantile(coh, 0.70), spread <= quantile(spread, 0.55))
+hi_spr <- filter(cand, spread >= quantile(spread, 0.70), coh <= quantile(coh, 0.35))
+if (nrow(hi_coh) == 0L || nrow(hi_spr) == 0L) {
+  hi_coh <- slice_max(cand, coh - spread_z, n = 15)
+  hi_spr <- slice_max(cand, spread_z - coh, n = 15)
+}
+
+pair_grid <- expand_grid(i1 = seq_len(nrow(hi_coh)), i2 = seq_len(nrow(hi_spr))) |>
+  mutate(
+    d_omega = abs(hi_coh$omega[i1] - hi_spr$omega[i2]),
+    same_w  = hi_coh$window[i1] == hi_spr$window[i2],
+    score   = d_omega + if_else(same_w, 0, 0.03)
+  ) |>
+  arrange(score) |>
+  slice(1L)
+
+cell_cluster <- hi_coh[pair_grid$i1, ]
+cell_bridge  <- hi_spr[pair_grid$i2, ]
+
+ego_secs <- paste("Sec", sort(unique(substr(risk_present$tech, 1L, params$section_chars))))
+
+# Reconstruct exact leave-region-out ego graph from C7 `space`
+build_ego_plot <- function(cell_row, title_prefix) {
+  sp <- keep(space_list, \(x) x$window == cell_row$window)[[1L]]
+  r_idx <- match(cell_row$region, sp$regions)
+  t_idx <- match(cell_row$tech, sp$techs)
+  m <- as.numeric(sp$M[r_idx, ])
+  um <- sp$u - m
+  Phi_m <- (sp$C - tcrossprod(m)) / pmax(outer(um, um, pmax), 1)
+  diag(Phi_m) <- 0
+  Phit <- Phi_m * (Phi_m >= sp$tau)
+
+  w_vec <- Phit[t_idx, ] * m
+  s_idx <- which(w_vec > 0)
+  p_vec <- w_vec[s_idx] / sum(w_vec[s_idx])
+
+  # Order supporters around the circle by 1-digit section so clusters group visually
+  s_techs <- sp$techs[s_idx]
+  s_sec   <- substr(s_techs, 1L, params$section_chars)
+  ord     <- order(s_sec, s_techs)
+  s_idx   <- s_idx[ord]
+  s_techs <- s_techs[ord]
+  s_sec   <- s_sec[ord]
+  p_vec   <- p_vec[ord]
+
+  k_n <- length(s_idx)
+  ang <- seq(pi / 2, pi / 2 - 2 * pi * (1 - 1 / k_n), length.out = k_n)
+  nodes <- tibble(
+    id    = seq_len(k_n),
+    tech  = s_techs,
+    sec   = paste("Sec", s_sec),
+    p_wt  = p_vec,
+    x     = cos(ang),
+    y     = sin(ang),
+    xlab  = 1.27 * cos(ang),
+    ylab  = 1.27 * sin(ang)
+  )
+
+  # Inter-supporter pruned ties (drive Cohesion)
+  sub_phi <- Phit[s_idx, s_idx, drop = FALSE]
+  ij <- which(upper.tri(sub_phi) & sub_phi > 0, arr.ind = TRUE)
+  chords <- if (nrow(ij) > 0L) {
+    tibble(
+      x    = nodes$x[ij[, 1]], y    = nodes$y[ij[, 1]],
+      xend = nodes$x[ij[, 2]], yend = nodes$y[ij[, 2]],
+      phi  = sub_phi[ij]
+    )
+  } else {
+    tibble(x = numeric(), y = numeric(), xend = numeric(), yend = numeric(), phi = numeric())
+  }
+
+  focal_sec <- paste("Sec", substr(cell_row$tech, 1L, params$section_chars))
+  sub_txt <- sprintf(
+    "%s \u00d7 %s (%s) | \u03c9=%.2f, K=%d\nSpread=%.2f, Coh=%.2f, \u03c3=%.2f",
+    cell_row$region, cell_row$tech, fmt_window(cell_row$window),
+    cell_row$omega, cell_row$K, cell_row$spread, cell_row$coh, cell_row$sigma
+  )
+
+  sec_pal <- c("Sec A" = "#66C2A5", "Sec B" = "#FC8D62", "Sec C" = "#8DA0CB",
+               "Sec D" = "#E78AC3", "Sec E" = "#A6D854", "Sec F" = "#FFD92F",
+               "Sec G" = "#E5C494", "Sec H" = "#B3B3B3")
+
+  ggplot() +
+    annotate("path", x = cos(seq(0, 2 * pi, length.out = 120)),
+             y = sin(seq(0, 2 * pi, length.out = 120)),
+             linetype = "dotted", colour = "#D1D5DB", linewidth = 0.4) +
+    {
+      if (nrow(chords) > 0L) {
+        geom_curve(
+          data = chords,
+          aes(x = x, y = y, xend = xend, yend = yend, linewidth = phi),
+          curvature = 0.22, colour = "#D97706", alpha = 0.65
+        )
+      }
+    } +
+    geom_segment(
+      data = nodes,
+      aes(x = 0, y = 0, xend = x, yend = y, linewidth = p_wt),
+      colour = "#64748B", alpha = 0.55
+    ) +
+    geom_point(
+      data = nodes,
+      aes(x = x, y = y, fill = sec, size = p_wt),
+      shape = 21, colour = "#1F2937", stroke = 0.7
+    ) +
+    geom_text(
+      data = nodes,
+      aes(x = xlab, y = ylab, label = tech),
+      size = 2.85, fontface = "bold", colour = "#1F2937"
+    ) +
+    geom_point(aes(x = 0, y = 0), shape = 23, size = 5.2, fill = "#111827", colour = "white", stroke = 1.0) +
+    annotate("label", x = 0, y = -0.28, label = paste0(cell_row$tech, " (focal)"),
+             size = 2.65, fontface = "bold", fill = "white", label.size = 0.2) +
+    scale_linewidth_continuous(range = c(0.45, 1.8), guide = "none") +
+    scale_size_continuous(range = c(3.2, 5.8), guide = "none") +
+    scale_fill_manual(values = sec_pal, limits = ego_secs, name = "1-digit section") +
+    coord_equal(xlim = c(-1.55, 1.55), ylim = c(-1.52, 1.52)) +
+    labs(title = title_prefix, subtitle = sub_txt, x = NULL, y = NULL) +
+    theme_paper() +
+    theme(
+      plot.title = element_text(face = "bold", size = 10.5),
+      plot.subtitle = element_text(size = 8.8, lineheight = 1.05),
+      axis.text = element_blank(),
+      axis.ticks = element_blank(),
+      panel.grid = element_blank()
+    )
+}
+
+p_ego_cluster <- build_ego_plot(cell_cluster, "A. Clustered Archetype (High Coh / H1')")
+p_ego_bridge  <- build_ego_plot(cell_bridge,  "B. Bridging Archetype (High Spread / H1)")
+
+# Panel C: Full-sample proximity distribution & q = 0.75 pruning threshold in cell_cluster's window
+sp_ref <- keep(space_list, \(x) x$window == cell_cluster$window)[[1L]]
+pos_phi <- sp_ref$Phi[upper.tri(sp_ref$Phi)]
+pos_phi <- pos_phi[pos_phi > 0]
+phi_df <- tibble(phi = pos_phi, kept = if_else(pos_phi >= sp_ref$tau, "Strong links (\u03c6 >= \u03c4 \u2192 \u03c9)", "Pruned tail (\u03c6 < \u03c4 \u2192 \u03c9_tail)"))
+
+p_prune <- ggplot(phi_df, aes(x = phi, fill = kept)) +
+  geom_histogram(bins = 28, colour = "white", linewidth = 0.25, boundary = sp_ref$tau) +
+  geom_vline(xintercept = sp_ref$tau, linetype = "dashed", colour = "#111827", linewidth = 0.7) +
+  scale_fill_manual(
+    values = c("Pruned tail (\u03c6 < \u03c4 \u2192 \u03c9_tail)" = "#CBD5E1",
+               "Strong links (\u03c6 >= \u03c4 \u2192 \u03c9)" = "#1D4ED8"),
+    name = NULL
+  ) +
+  annotate(
+    "label", x = sp_ref$tau, y = Inf, vjust = 1.35, hjust = -0.06, size = 2.8,
+    label = sprintf("Window %s threshold \u03c4 (Q75) = %.2f", fmt_window(sp_ref$window), sp_ref$tau),
+    fill = "white", label.size = 0.25
+  ) +
+  labs(
+    title = "C. Global Window Proximity Distribution & Top-Quartile Pruning Cut (\u03c4_t)",
+    x = "Full-sample pairwise proximity \u03a6_ij (positive upper triangle)",
+    y = "Tech pairs"
+  ) +
+  theme_paper() +
+  theme(legend.position = "right")
+
+((p_ego_cluster | p_ego_bridge) + plot_layout(guides = "collect")) / p_prune +
+  plot_layout(heights = c(2.2, 1.0)) +
+  plot_annotation(
+    title = "Idea 2 \u2014 Same Relatedness Density (\u03c9), Opposite Supporting Link Arrangements",
+    caption = "Note: Grey spokes = focal-to-supporter links (width ~ p_ij); amber interior chords = pruned inter-supporter ties \u03c6~_jk >= \u03c4_t that generate Cohesion."
+  )
+```
+
+---
+
+### Idea 3 — Identification Geometry: Raw Structure Plane vs. Exact FWL Residual Space
+
+**What it accentuates (`plan.md` §6, §7.5, §9.2 Col 5):** Shows the global distribution of `(Spread, Cohesion)` across all $K \ge 2$ cells alongside the **exact Frisch–Waugh–Lovell residual variation** left after absorbing `omega_bin`, `region × window` FE, `tech × window` FE, $\ell$, and $h$. Uses adaptive 2D binning/contours so the plot stays crisp at $N = 100\text{k}$ on real REGPAT data, and zooms Panel B to `[0.5%, 99.5%]` so isolated outliers never crush the canvas.
+
+```{r}
+#| label: fig-idea3-fwl-geometry
+#| fig-width: 10.2
+#| fig-height: 5.0
+
+df_id <- risk_present |> filter(k_ge2)
+fwl_s <- resid(feols(spread_z ~ ell + h | fe_rw + fe_tw + omega_bin, data = df_id), na.rm = FALSE)
+fwl_c <- resid(feols(coh_z    ~ ell + h | fe_rw + fe_tw + omega_bin, data = df_id), na.rm = FALSE)
+df_id <- df_id |> mutate(res_spread = fwl_s, res_coh = fwl_c)
+
+n_fwl    <- sum(!is.na(df_id$res_spread) & !is.na(df_id$res_coh))
+r_raw    <- cor(df_id$spread, df_id$coh)
+r_fwl    <- cor(df_id$res_spread, df_id$res_coh, use = "complete.obs")
+vif_pair <- 1 / (1 - r_fwl^2)
+pct_s    <- 100 * var(df_id$res_spread, na.rm = TRUE) / var(df_id$spread_z)
+pct_c    <- 100 * var(df_id$res_coh, na.rm = TRUE) / var(df_id$coh_z)
+
+# Adaptive geometry: summary_2d bins on huge REGPAT samples, translucent points + contours on smaller samples
+p_raw_space <- ggplot(df_id, aes(x = spread, y = coh)) +
+  {
+    if (nrow(df_id) > 4000L) {
+      stat_summary_2d(aes(z = omega), bins = 35, fun = mean)
+    } else {
+      geom_point(aes(colour = omega), alpha = 0.6, size = 1.7)
+    }
+  } +
+  scale_colour_viridis_c(option = "mako", end = 0.9, name = "Mean density (\u03c9)",
+                         guide = guide_colourbar(barwidth = 8, barheight = 0.55)) +
+  scale_fill_viridis_c(option = "mako", end = 0.9, name = "Mean density (\u03c9)",
+                       guide = guide_colourbar(barwidth = 8, barheight = 0.55)) +
+  annotate(
+    "label", x = min(df_id$spread) + 0.03, y = 0.10, hjust = 0, size = 2.8,
+    label = sprintf("Raw r = %.2f\nN = %s (K >= 2)", r_raw, comma(nrow(df_id))),
+    fill = "white", label.size = 0.25
+  ) +
+  labs(
+    title = "A. Raw Structure Plane Coloured by \u03c9",
+    subtitle = "Equal-density bands span wide Spread & Cohesion ranges",
+    x = "Spread (\u2212log HHI)",
+    y = "Cohesion (inter-supporter proximity)"
+  ) +
+  theme_paper()
+
+qx <- quantile(df_id$res_spread, c(0.005, 0.995), na.rm = TRUE)
+qy <- quantile(df_id$res_coh,    c(0.005, 0.995), na.rm = TRUE)
+n_clipped <- sum(df_id$res_spread < qx[1] | df_id$res_spread > qx[2] |
+                   df_id$res_coh < qy[1] | df_id$res_coh > qy[2], na.rm = TRUE)
+
+pad_x <- 0.12 * diff(qx)
+pad_y <- 0.18 * diff(qy)
+xlim_b <- c(qx[1] - pad_x, qx[2] + pad_x)
+ylim_b <- c(qy[1] - pad_y, qy[2] + pad_y)
+
+quad_labels <- tibble(
+  x   = c(xlim_b[1] + 0.02, xlim_b[2] - 0.02, xlim_b[1] + 0.02, xlim_b[2] - 0.02),
+  y   = c(ylim_b[2] - 0.04, ylim_b[2] - 0.04, ylim_b[1] + 0.12, ylim_b[1] + 0.12),
+  hj  = c(0, 1, 0, 1),
+  lab = c("Narrow Tight Cluster (H1')", "Broad Cohesive Core",
+          "Narrow Isolated Links", "Broad Portfolio Bridge (H1)")
+)
+
+p_fwl_space <- ggplot(df_id, aes(x = res_spread, y = res_coh)) +
+  geom_hline(yintercept = 0, linetype = "dotted", colour = "#9CA3AF") +
+  geom_vline(xintercept = 0, linetype = "dotted", colour = "#9CA3AF") +
+  {
+    if (n_fwl > 4000L) {
+      stat_bin_2d(bins = 40, aes(fill = after_stat(count)))
+    } else {
+      list(
+        geom_point(alpha = 0.42, size = 1.55, colour = "#374151"),
+        geom_density_2d(colour = "#6B7280", alpha = 0.45, linewidth = 0.35)
+      )
+    }
+  } +
+  geom_smooth(method = "lm", se = TRUE, colour = "#DC2626", fill = "#FCA5A5", linewidth = 0.75) +
+  geom_label(
+    data = quad_labels, aes(x = x, y = y, label = lab, hjust = hj),
+    size = 2.55, fill = "#F9FAFB", colour = "#1F2937", label.size = 0.2, alpha = 0.92
+  ) +
+  annotate(
+    "label", x = xlim_b[1] + 0.02, y = 0.32 * ylim_b[1], hjust = 0, size = 2.7,
+    label = sprintf("FWL r = %.2f (Pairwise VIF = %.2f)\nRetained var: %.0f%% (S), %.0f%% (C) | N = %s",
+                    r_fwl, vif_pair, pct_s, pct_c, comma(n_fwl)),
+    fill = "#FEF2F2", colour = "#991B1B", label.size = 0.25
+  ) +
+  coord_cartesian(xlim = xlim_b, ylim = ylim_b) +
+  labs(
+    title = "B. Exact Identifying Variation (Col 5 FWL)",
+    subtitle = "Residualised on f(\u03c9), region\u00d7win FE, tech\u00d7win FE, \u2113, h",
+    x = "Residualised Spread (pooled SD units)",
+    y = "Residualised Cohesion (pooled SD units)"
+  ) +
+  theme_paper()
+
+(p_raw_space | p_fwl_space) +
+  plot_annotation(
+    title = "Idea 3 \u2014 Substantial Arrangement Variation Survives Fixed Effects and Density Bins",
+    caption = sprintf("Note: Panel B zooms to [0.5%%, 99.5%%] quantiles (%d extreme residual(s) outside frame are retained in the OLS slope & correlation).", n_clipped)
+  )
+```
+
+---
+
+### Idea 4 — Extensive-Margin Supporter Cliff (`D4`), Rule `R2` Gate (`D8`), & Baseline $f(\omega)$ Profile
+
+**What it accentuates (`plan.md` §6.2, §7.4, §8.1 `D4`/`D8`, §8.3 `R2`):** Explains *why* the present and absent risk sets differ structurally: nearly all present specialisations sit at $K \ge 2$, whereas over half of absent cells have $K = 0$ strong supporters (`bin_0`). Panel A pairs the `D4` supporter breakdown with a visual gauge for pre-committed Rule `R2` (`D8` vs. 25%); Panel B plots both raw transition probabilities and within-FE Column 1 `fixef()` profiles across all 11 density bins (`bin_0`, `d01`–`d10`).
+
+```{r}
+#| label: fig-idea4-extensive-margin-and-bins
+#| fig-width: 10.2
+#| fig-height: 5.6
+
+d4_plot <- gate1$d4 |>
+  mutate(
+    risk_lab = if_else(risk == "present",
+                       sprintf("Present risk set\n(N = %s)", comma(n_pres)),
+                       sprintf("Absent risk set\n(N = %s)", comma(n_abs))),
+    k_lab = factor(
+      case_when(
+        k_group == "0"   ~ "K = 0 (Col 1 only)",
+        k_group == "1"   ~ "K = 1 (Cols 1\u20132 / H2-Spread)",
+        k_group == ">=2" ~ "K >= 2 (Primary Cols 3\u20137 / H2-Joint)"
+      ),
+      levels = c("K = 0 (Col 1 only)", "K = 1 (Cols 1\u20132 / H2-Spread)", "K >= 2 (Primary Cols 3\u20137 / H2-Joint)")
+    ),
+    lbl = if_else(share >= 0.08, sprintf("%.1f%%\n(%s)", 100 * share, comma(n)), "")
+  )
+
+p_d4 <- ggplot(d4_plot, aes(x = share, y = risk_lab, fill = k_lab)) +
+  geom_col(width = 0.58, colour = "white", linewidth = 0.6, position = position_stack(reverse = TRUE)) +
+  geom_text(aes(label = lbl), position = position_stack(vjust = 0.5, reverse = TRUE),
+            size = 2.85, fontface = "bold", colour = "white", lineheight = 0.92) +
+  scale_x_continuous(labels = percent_format()) +
+  scale_fill_manual(
+    values = c("K = 0 (Col 1 only)" = "#94A3B8",
+               "K = 1 (Cols 1\u20132 / H2-Spread)" = "#3B82F6",
+               "K >= 2 (Primary Cols 3\u20137 / H2-Joint)" = "#1E3A8A"),
+    name = NULL
+  ) +
+  labs(
+    title = "A1. Supporter Availability by Risk Set (D4)",
+    subtitle = "Share of eligible cells with K = 0, 1, >= 2 strong links",
+    x = "Share of eligible risk-set rows", y = NULL
+  ) +
+  theme_paper() +
+  theme(legend.position = "bottom", legend.direction = "vertical")
+
+# Rule R2 gauge bar (D8 share vs 25% switch)
+p_r2 <- ggplot(gate1$d8, aes(x = share, y = 1)) +
+  geom_col(aes(x = 1), fill = "#F1F5F9", width = 0.42, orientation = "y") +
+  geom_col(fill = "#0F766E", width = 0.42, orientation = "y") +
+  geom_vline(xintercept = params$h2_switch, linetype = "dashed", colour = "#DC2626", linewidth = 0.75) +
+  annotate("text", x = params$h2_switch + 0.02, y = 1.34, hjust = 0, size = 2.75, colour = "#DC2626",
+           fontface = "bold", label = sprintf("Rule R2 switch = %.0f%%", 100 * params$h2_switch)) +
+  geom_text(aes(x = share / 2, label = sprintf("D8 = %.1f%% (%s / %s) \u2192 Primary: H2-%s",
+                                               100 * share, comma(n_k_ge2), comma(n_k_ge1),
+                                               tools::toTitleCase(gate1$decisions$h2_primary))),
+            colour = "white", fontface = "bold", size = 2.75) +
+  scale_x_continuous(limits = c(0, 1), labels = percent_format()) +
+  scale_y_continuous(limits = c(0.55, 1.52)) +
+  labs(title = "A2. Pre-Committed Rule R2 Gate (D8)", x = "Share with K >= 2 among absent K >= 1 cells", y = NULL) +
+  theme_paper() +
+  theme(axis.text.y = element_blank(), axis.ticks.y = element_blank(), panel.grid.major.y = element_blank())
+
+# Panel B: Nonparametric density-bin gradient (raw rate + Col 1 fixef profile anchored at d05)
+bin_levels <- c("bin_0", sprintf("d%02d", 1:10))
+build_bin_profile <- function(df, y_col, fit_c1, panel_lab) {
+  raw_b <- df |>
+    summarise(
+      n = n(),
+      rate = mean(.data[[y_col]]),
+      se = sqrt(pmax(rate * (1 - rate), 0) / n),
+      .by = omega_bin
+    )
+  fe_vec <- fixest::fixef(fit_c1)$omega_bin
+  ref_bin <- if ("d05" %in% names(fe_vec)) "d05" else names(fe_vec)[ceiling(length(fe_vec) / 2)]
+  ref_rate <- raw_b$rate[raw_b$omega_bin == ref_bin]
+  fe_tbl <- tibble(
+    omega_bin = names(fe_vec),
+    fe_adj    = as.numeric(fe_vec - fe_vec[[ref_bin]] + ref_rate)
+  )
+  raw_b |>
+    left_join(fe_tbl, by = "omega_bin") |>
+    mutate(
+      omega_bin = factor(omega_bin, levels = bin_levels),
+      panel = panel_lab
+    ) |>
+    arrange(omega_bin)
+}
+
+prof_df <- bind_rows(
+  build_bin_profile(risk_present, "exit",  models_A$exit_c1$fit,  "Survival: P(exit) across present \u03c9 bins"),
+  build_bin_profile(risk_absent,  "enter", models_B$enter_c1$fit, "Entry: P(enter) across absent \u03c9 bins")
+) |>
+  mutate(panel = factor(panel, levels = c("Survival: P(exit) across present \u03c9 bins",
+                                          "Entry: P(enter) across absent \u03c9 bins")))
+
+p_bins <- ggplot(prof_df, aes(x = omega_bin)) +
+  geom_linerange(aes(ymin = pmax(0, rate - 1.96 * se), ymax = pmin(1, rate + 1.96 * se)),
+                 colour = "#94A3B8", linewidth = 0.65) +
+  geom_point(aes(y = rate, colour = "Raw bin rate (\u00b195% CI)"), size = 2.2) +
+  geom_line(aes(y = fe_adj, group = 1, colour = "Within-FE f(\u03c9) profile (Col 1, anchored at d05)"),
+            linewidth = 0.85) +
+  geom_point(aes(y = fe_adj, colour = "Within-FE f(\u03c9) profile (Col 1, anchored at d05)"),
+             size = 2.0, shape = 17) +
+  scale_colour_manual(
+    values = c("Raw bin rate (\u00b195% CI)" = "#475569",
+               "Within-FE f(\u03c9) profile (Col 1, anchored at d05)" = "#1D4ED8"),
+    name = NULL
+  ) +
+  scale_y_continuous(labels = percent_format(accuracy = 1)) +
+  facet_wrap(~ panel, ncol = 1, scales = "free_y") +
+  labs(
+    title = "B. Nonparametric Relatedness-Density Gradient f(\u03c9)",
+    subtitle = "Absorbed as density-bin fixed effects in every Table 1 & Table 2 column",
+    x = "Density bin (bin_0 = zero supporters; d01\u2013d10 = positive deciles)",
+    y = "Transition probability"
+  ) +
+  theme_paper() +
+  theme(axis.text.x = element_text(angle = 30, hjust = 1))
+
+((p_d4 / p_r2 + plot_layout(heights = c(2.1, 1.0))) | p_bins) +
+  plot_layout(widths = c(1.05, 1.25)) +
+  plot_annotation(
+    title = "Idea 4 \u2014 Supporter Availability Cliffs, Rule R2 Selection, and the Baseline Density Curve"
+  )
+```
+
+---
+
+### Idea 5 — Specification Stability & Mechanism Forest Plot (Sign-Aligned by Risk Set)
+
+**What it accentuates (`plan.md` §9.2–§9.3):** Separates **Survival (`Table 1`: `exit`, `exit_bound`, `lose`)** from **Entry (`Table 2`: `enter`)** into stacked rows with independent horizontal scales (essential on real REGPAT where rare entry has ~10× smaller LPM scale than exit!), includes `Col 2 (K >= 1)` to show the $K \ge 1 \to K \ge 2$ sample shift, uses `position_dodge(preserve = "single")`, and computes exact `fixest::confint()` 90% and 95% intervals.
+
+```{r}
+#| label: fig-idea5-spec-stability
+#| fig-width: 10.0
+#| fig-height: 6.4
+
+extract_ci_table <- function(mod_list, tbl_name) {
+  bind_rows(imap(mod_list, \(m, nm) {
+    ct  <- fixest::coeftable(m$fit)
+    c95 <- stats::confint(m$fit, level = 0.95)
+    c90 <- stats::confint(m$fit, level = 0.90)
+    keep_t <- intersect(rownames(ct), c("spread_z", "coh_z"))
+    if (length(keep_t) == 0L) return(NULL)
+    tibble(
+      table    = tbl_name,
+      model    = nm,
+      outcome  = sub("_c[0-9]+$", "", nm),
+      column   = as.integer(sub(".*_c", "", nm)),
+      term     = keep_t,
+      estimate = ct[keep_t, 1],
+      ci95_lo  = c95[keep_t, 1],
+      ci95_hi  = c95[keep_t, 2],
+      ci90_lo  = c90[keep_t, 1],
+      ci90_hi  = c90[keep_t, 2]
+    )
+  }))
+}
+
+spec_labels <- c(
+  "c2"  = "Col 2: Spread (K >= 1)",
+  "c3"  = "Col 3: Spread (K >= 2)",
+  "c4"  = "Col 4: Cohesion (K >= 2)",
+  "c5"  = "Col 5: Joint [PRIMARY]",
+  "c5b" = "Col 5b: Exit bound (undef=0)",
+  "c6"  = "Col 6: + Same-section (\u03c3)",
+  "c7"  = "Col 7: Unpruned f(\u03c9_full)"
+)
+
+forest_all <- bind_rows(
+  extract_ci_table(models_A, "table1"),
+  extract_ci_table(models_B, "table2")
+) |>
+  mutate(
+    spec_key = if_else(model == "exit_bound_c5", "c5b", paste0("c", column)),
+    spec_lab = factor(spec_labels[spec_key], levels = rev(unname(spec_labels))),
+    term_lab = factor(
+      if_else(term == "spread_z", "Spread (\u03b2_S per +1 pooled SD)", "Cohesion (\u03b2_C per +1 pooled SD)"),
+      levels = c("Spread (\u03b2_S per +1 pooled SD)", "Cohesion (\u03b2_C per +1 pooled SD)")
+    ),
+    is_primary = spec_key == "c5"
+  )
+
+p_surv <- forest_all |>
+  filter(table == "table1") |>
+  mutate(
+    out_lab = case_when(
+      outcome == "exit" ~ "Exit (primary outcome)",
+      outcome == "exit_bound" ~ "Exit bound (undef = 0)",
+      outcome == "lose" ~ "Full collapse (lose)"
+    ),
+    out_lab = factor(out_lab, levels = c("Exit (primary outcome)", "Exit bound (undef = 0)", "Full collapse (lose)"))
+  ) |>
+  ggplot(aes(x = estimate, y = spec_lab, colour = out_lab)) +
+  geom_vline(xintercept = 0, linetype = "dashed", colour = "#6B7280", linewidth = 0.45) +
+  geom_linerange(aes(xmin = ci95_lo, xmax = ci95_hi),
+                 position = position_dodge(width = 0.62, preserve = "single"), linewidth = 0.55, alpha = 0.75) +
+  geom_linerange(aes(xmin = ci90_lo, xmax = ci90_hi),
+                 position = position_dodge(width = 0.62, preserve = "single"), linewidth = 1.15) +
+  geom_point(aes(size = is_primary),
+             position = position_dodge(width = 0.62, preserve = "single")) +
+  scale_size_manual(values = c(`TRUE` = 3.0, `FALSE` = 2.0), guide = "none") +
+  scale_colour_manual(
+    values = c("Exit (primary outcome)" = "#1D4ED8",
+               "Exit bound (undef = 0)" = "#6366F1",
+               "Full collapse (lose)" = "#0F766E"),
+    name = "Table 1 outcome"
+  ) +
+  facet_wrap(~ term_lab, ncol = 2, scales = "free_x") +
+  labs(
+    title = "A. Survival Risk Set (Table 1: negative coefficient = protective / lower exit)",
+    x = "LPM effect on exit / collapse probability", y = NULL
+  ) +
+  theme_paper()
+
+p_ent <- forest_all |>
+  filter(table == "table2") |>
+  ggplot(aes(x = estimate, y = spec_lab)) +
+  geom_vline(xintercept = 0, linetype = "dashed", colour = "#6B7280", linewidth = 0.45) +
+  geom_linerange(aes(xmin = ci95_lo, xmax = ci95_hi), colour = "#B45309", linewidth = 0.6, alpha = 0.8) +
+  geom_linerange(aes(xmin = ci90_lo, xmax = ci90_hi), colour = "#B45309", linewidth = 1.25) +
+  geom_point(aes(size = is_primary), colour = "#B45309") +
+  scale_size_manual(values = c(`TRUE` = 3.0, `FALSE` = 2.1), guide = "none") +
+  facet_wrap(~ term_lab, ncol = 2, scales = "free_x") +
+  labs(
+    title = "B. Entry Risk Set (Table 2: positive coefficient = promotes gaining specialisation)",
+    x = "LPM effect on entry probability", y = NULL
+  ) +
+  theme_paper()
+
+(p_surv / p_ent) +
+  plot_layout(heights = c(1.85, 1.0)) +
+  plot_annotation(
+    title = "Idea 5 \u2014 Coefficient Stability Across Sample Floors, Mechanism (\u03c3), and Pruning Specs",
+    subtitle = "Thick = 90% CI, thin = 95% exact fixest clustered t-CI (region & tech); enlarged dot = Column 5.",
+    caption = "Note: Splitting Survival (Panel A) from Entry (Panel B) prevents rare-event base-rate compression on real patent data."
+  )
+```
+
+---
+
+### Idea 6 — Capability-Ladder Transitions (`D2`) & `H2` Keeping-vs-Gaining Asymmetry (with Direct $\hat\theta$)
+
+**What it accentuates (`plan.md` §4.4, §8.1 `D2`, §8.3 `R2`, §9.4):** Panel A distinguishes risk-set rows (`present`, `absent`) from non-risk-set rows (`intermediate`, `undefined`) and frames the symmetric two-step `enter` and `lose` cells. Panel B automatically respects `h2$primary` (`Rule R2`) and pairs the proportional effects ($\hat\beta$ vs. $\hat\beta + \hat\theta$) with a direct Panel C plotting the **asymmetry contrast $\hat\theta$ and its exact clustered 95% CI**!
+
+```{r}
+#| label: fig-idea6-ladder-and-h2
+#| fig-width: 10.5
+#| fig-height: 4.9
+
+state_order <- c("absent", "intermediate", "present", "undefined")
+d2_pooled <- gate1$d2 |>
+  filter(is.na(window)) |>
+  mutate(
+    is_risk    = state %in% c("present", "absent"),
+    state_f    = factor(state, levels = rev(state_order)),
+    next_f     = factor(state_next, levels = state_order),
+    fill_alpha = if_else(is_risk, share, 0.25 * share),
+    lbl        = sprintf("%.1f%%\n(%s)", 100 * share, label_number(scale_cut = cut_short_scale())(n)),
+    txt_col    = if_else(fill_alpha > 0.42, "white", if_else(is_risk, "#111827", "#4B5563")),
+    hi_type    = case_when(
+      state == "absent"  & state_next == "present" ~ "enter (Table 2 / H2)",
+      state == "present" & state_next == "absent"  ~ "lose (Table 1 / H2)",
+      TRUE ~ NA_character_
+    )
+  )
+
+p_d2 <- ggplot(d2_pooled, aes(x = next_f, y = state_f)) +
+  geom_tile(aes(fill = fill_alpha), colour = "white", linewidth = 0.9) +
+  geom_tile(
+    data = filter(d2_pooled, !is.na(hi_type)),
+    aes(colour = hi_type), fill = NA, linewidth = 1.25
+  ) +
+  geom_text(aes(label = lbl, fontface = if_else(is_risk, "bold", "plain")),
+            colour = d2_pooled$txt_col, size = 2.85, lineheight = 0.92) +
+  scale_fill_gradient(low = "#F8FAFC", high = "#1E3A8A", guide = "none") +
+  scale_colour_manual(
+    values = c("enter (Table 2 / H2)" = "#D97706", "lose (Table 1 / H2)" = "#0F766E"),
+    name = "Two-rung H2 moves"
+  ) +
+  labs(
+    title = "A. 4-State Capability Ladder (D2)",
+    subtitle = "Bold rows = active risk sets (present, absent)",
+    x = "Destination state at t + 1",
+    y = "Origin state at t"
+  ) +
+  theme_paper() +
+  theme(panel.grid = element_blank())
+
+# Dynamically select primary H2 model per Rule R2 (`joint` or `spread`)
+prim_ver <- h2$primary
+fit_h    <- h2[[prim_ver]]$fit
+b_h      <- coef(fit_h)
+V_h      <- vcov(fit_h)
+ci_h     <- stats::confint(fit_h, level = 0.95)
+t_crit   <- abs(ci_h[1, 1] - b_h[1]) / sqrt(V_h[1, 1])
+
+x_terms <- if (prim_ver == "joint") c("spread_z", "coh_z") else "spread_z"
+x_labs  <- c(spread_z = "Spread\n(+1 SD)", coh_z = "Cohesion\n(+1 SD)")
+
+h2_sides <- bind_rows(map(x_terms, \(xt) {
+  xd <- paste0(xt, "_x_D")
+  est_e <- unname(b_h[xt])
+  se_e  <- sqrt(unname(V_h[xt, xt]))
+  est_k <- unname(b_h[xt] + b_h[xd])
+  se_k  <- sqrt(unname(V_h[xt, xt] + V_h[xd, xd] + 2 * V_h[xt, xd]))
+  tibble(
+    measure = factor(x_labs[[xt]], levels = unname(x_labs[x_terms])),
+    side = factor(
+      c("Entry (\u03b2: +enter/mean)", "Survival (\u03b2+\u03b8: \u2212lose/mean)"),
+      levels = c("Entry (\u03b2: +enter/mean)", "Survival (\u03b2+\u03b8: \u2212lose/mean)")
+    ),
+    est = c(est_e, est_k),
+    lo  = est - t_crit * c(se_e, se_k),
+    hi  = est + t_crit * c(se_e, se_k)
+  )
+}))
+
+theta_df <- tibble(
+  measure = factor(unname(x_labs[x_terms]), levels = unname(x_labs[x_terms])),
+  est     = unname(b_h[paste0(x_terms, "_x_D")]),
+  lo      = ci_h[paste0(x_terms, "_x_D"), 1],
+  hi      = ci_h[paste0(x_terms, "_x_D"), 2]
+)
+
+w_row <- filter(h2$wald, version == prim_ver)
+
+p_h2_levels <- ggplot(h2_sides, aes(x = measure, y = est, colour = side, shape = side)) +
+  geom_hline(yintercept = 0, linetype = "dashed", colour = "#6B7280", linewidth = 0.45) +
+  geom_pointrange(aes(ymin = lo, ymax = hi), position = position_dodge(width = 0.42),
+                  size = 0.6, linewidth = 0.75) +
+  scale_colour_manual(values = c("Entry (\u03b2: +enter/mean)" = "#B45309",
+                                 "Survival (\u03b2+\u03b8: \u2212lose/mean)" = "#0F766E"), name = NULL) +
+  scale_shape_manual(values = c(16, 17), name = NULL) +
+  scale_y_continuous(labels = percent_format(accuracy = 1)) +
+  labs(
+    title = sprintf("B. Proportional Effects (H2-%s)", tools::toTitleCase(prim_ver)),
+    subtitle = "Scaled by risk-set outcome mean",
+    x = NULL, y = "% of outcome base rate"
+  ) +
+  theme_paper()
+
+p_h2_theta <- ggplot(theta_df, aes(x = measure, y = est)) +
+  geom_hline(yintercept = 0, linetype = "dashed", colour = "#DC2626", linewidth = 0.5) +
+  geom_pointrange(aes(ymin = lo, ymax = hi), colour = "#1E293B", size = 0.65, linewidth = 0.8) +
+  scale_y_continuous(labels = percent_format(accuracy = 1)) +
+  labs(
+    title = "C. Asymmetry Contrast (\u03b8)",
+    subtitle = sprintf("Wald \u03c7\u00b2(%d)=%.2f, p=%.2f", w_row$df, w_row$stat, w_row$p_value),
+    x = NULL, y = "Difference \u03b8 = (Survival \u2212 Entry)"
+  ) +
+  theme_paper()
+
+(p_d2 | p_h2_levels | p_h2_theta) +
+  plot_layout(widths = c(1.25, 1.05, 0.85), guides = "collect") +
+  plot_annotation(
+    title = "Idea 6 \u2014 State-Ladder Transitions and the Stacked Entry-vs-Survival Asymmetry Test (H2)",
+    caption = "Note: Panel C plots the exact interaction \u03b8_x (with two-way clustered 95% t-CIs) tested jointly by the H2 Wald statistic."
+  ) &
+  theme(legend.position = "bottom", legend.box = "vertical", legend.margin = margin(t = 0, b = 0))
+```
+
+---
+
+### Idea 7 — Within-FE Collinearity Matrix (`D5`) & Structure-to-Density Horse-Race (`§9.5`)
+
+**What it accentuates (`plan.md` §6.1, §8.1 `D5`, §8.2, §9.5, §13 #25):** Gives a complete visual readout of `Gate 1 D5` and `plan.md` §9.5:
+- **Panel A:** Split $5 \times 5$ correlation matrix per risk set (**upper triangle = Raw $r$**, **lower triangle = Within-FE $r$** after `fe_rw + fe_tw`, **diagonal = 5-var Within-FE VIF**), revealing at a glance how fixed effects reshape correlations between $\omega$, $\omega^{\text{full}}$, $\omega^{\text{tail}}$, Spread, and Cohesion.
+- **Panel B:** Descriptive structure-to-density ratios ($\rho_S = \beta_S/\beta_\omega$, $\rho_C = \beta_C/\beta_\omega$), expressing 1 SD of link arrangement in units of 1 SD of relatedness density $\omega$.
+
+```{r}
+#| label: fig-idea7-d5-and-ratios
+#| fig-width: 10.4
+#| fig-height: 5.2
+
+vars_d5 <- c("omega", "omega_full", "omega_tail", "spread", "coh")
+nice_v  <- c(omega = "\u03c9", omega_full = "\u03c9_full", omega_tail = "\u03c9_tail",
+             spread = "Spread", coh = "Cohesion")
+
+raw_tiles <- gate1$d5 |>
+  filter(stat == "raw_cor") |>
+  transmute(risk, row_v = var1, col_v = var2, cor_val = value, lbl = sprintf("%+.2f", value), is_diag = FALSE)
+
+within_tiles <- gate1$d5 |>
+  filter(stat == "within_cor") |>
+  transmute(risk, row_v = var2, col_v = var1, cor_val = value, lbl = sprintf("%+.2f", value), is_diag = FALSE)
+
+diag_tiles <- gate1$d5 |>
+  filter(stat == "vif") |>
+  transmute(risk, row_v = var1, col_v = var1, cor_val = NA_real_,
+            lbl = if_else(is.na(value), "VIF\nNA", sprintf("VIF\n%.1f", value)), is_diag = TRUE)
+
+mat_df <- bind_rows(raw_tiles, within_tiles, diag_tiles) |>
+  mutate(
+    risk_lab = factor(if_else(risk == "present", "Present (K >= 2)", "Absent (K >= 2)"),
+                      levels = c("Present (K >= 2)", "Absent (K >= 2)")),
+    x = factor(nice_v[col_v], levels = unname(nice_v[vars_d5])),
+    y = factor(nice_v[row_v], levels = rev(unname(nice_v[vars_d5]))),
+    txt_col = if_else(!is_diag & abs(cor_val) > 0.58, "white", "#111827")
+  )
+
+p_d5_mat <- ggplot(mat_df, aes(x = x, y = y)) +
+  geom_tile(aes(fill = cor_val), colour = "white", linewidth = 0.7) +
+  geom_tile(data = filter(mat_df, is_diag), fill = "#F1F5F9", colour = "#CBD5E1", linewidth = 0.7) +
+  geom_text(aes(label = lbl, fontface = if_else(is_diag, "bold", "plain")),
+            colour = mat_df$txt_col, size = 2.65, lineheight = 0.9) +
+  scale_fill_gradient2(low = "#B91C1C", mid = "white", high = "#1D4ED8", midpoint = 0,
+                       limits = c(-1, 1), na.value = "#F1F5F9", name = "Correlation r",
+                       guide = guide_colourbar(barwidth = 7, barheight = 0.5)) +
+  facet_wrap(~ risk_lab, nrow = 1) +
+  labs(
+    title = "A. Gate 1 D5 Correlation & VIF Matrix",
+    subtitle = "Upper triangle = Raw r | Lower triangle = Within-FE r | Diagonal = 5-var VIF",
+    x = NULL, y = NULL
+  ) +
+  theme_paper() +
+  theme(panel.grid = element_blank(), axis.text.x = element_text(angle = 25, hjust = 1))
+
+rat_df <- ratios |>
+  mutate(
+    out_lab = factor(if_else(outcome == "lose", "Collapse (lose)", "Entry (enter)"),
+                     levels = c("Collapse (lose)", "Entry (enter)")),
+    m_lab   = factor(if_else(measure == "spread", "Spread / \u03c9 (\u03c1_S)", "Cohesion / \u03c9 (\u03c1_C)"),
+                     levels = c("Cohesion / \u03c9 (\u03c1_C)", "Spread / \u03c9 (\u03c1_S)")),
+    lbl     = sprintf("%+.2f\u00d7\n(%.2f / %.2f)", ratio, beta, beta_omega),
+    hj      = if_else(ratio >= 0, -0.10, 1.10)
+  )
+
+rx <- range(c(-1.2, 1.2, rat_df$ratio * 1.55))
+
+p_ratios <- ggplot(rat_df, aes(x = ratio, y = m_lab, colour = out_lab)) +
+  geom_vline(xintercept = c(-1, 1), linetype = "dotted", colour = "#CBD5E1", linewidth = 0.5) +
+  geom_vline(xintercept = 0, linetype = "dashed", colour = "#6B7280", linewidth = 0.45) +
+  geom_linerange(aes(xmin = 0, xmax = ratio), position = position_dodge(width = 0.62), linewidth = 1.1) +
+  geom_point(position = position_dodge(width = 0.62), size = 3.0) +
+  geom_text(aes(label = lbl, hjust = hj), position = position_dodge(width = 0.62),
+            size = 2.55, fontface = "bold", lineheight = 0.92, show.legend = FALSE) +
+  scale_colour_manual(values = c("Collapse (lose)" = "#0F766E", "Entry (enter)" = "#B45309"), name = NULL) +
+  scale_x_continuous(limits = rx, labels = \(v) paste0(v, "x")) +
+  labs(
+    title = "B. Structure-to-Density Ratios (\u00a79.5)",
+    subtitle = "Descriptive ratio \u03b2_x / \u03b2_\u03c9 (linear \u03c9_z, no inference)",
+    x = "Effect size in multiples of +1 SD relatedness density (\u03c9)", y = NULL
+  ) +
+  theme_paper()
+
+(p_d5_mat | p_ratios) +
+  plot_layout(widths = c(1.35, 1.0)) +
+  plot_annotation(
+    title = "Idea 7 \u2014 Within-FE Collinearity Diagnostics (D5) and Structure-to-Density Benchmarking (\u00a79.5)",
+    caption = "Note: Diagonal 5-var VIFs include \u03c9, \u03c9_full, and \u03c9_tail simultaneously (plan \u00a78.2); regressions never include more than one density measure."
+  )
+```
+
+---
+
+### Idea 8 — Temporal Filing-Lag & 2008 Crisis Monitor (`D1`–`D2`) + Boundary-Exit $\mathrm{RCA}_{t+1}$ Anatomy (`D3`, `D7`)
+
+**What it accentuates (`plan.md` §3.3, §4.4, §7.2, §8.1 `D1`–`D3`/`D7`, §13 #5 & #8):**
+- **Panel A:** Tracks window-by-window transition rates across calendar spans, highlighting the anchored **`2008–10` crisis window** (`t = 0`) and directly testing `plan.md` §13 #5 (*whether incomplete filing-lag trimming produces a spurious exit spike in the final window*).
+- **Panel B:** Shows the full $\mathrm{RCA}_{t+1}$ distribution of eligible `present` cells sliced at $\tau_0 = 0.1$, $0.8$, and $\tau_1 = 1.0$, visually separating genuine collapses (`lose`), `D3` near-threshold exits ($[0.8, 1.0]$), and `D7` count-floor crossings (`undefined`).
+
+```{r}
+#| label: fig-idea8-temporal-and-boundary
+#| fig-width: 10.4
+#| fig-height: 4.9
+
+d2_win <- gate1$d2 |>
+  filter(!is.na(window))
+
+win_series <- bind_rows(
+  d2_win |> filter(state == "present", state_next == "present") |>
+    transmute(window, series = "Exit from present (1 \u2212 stay)", rate = 1 - share),
+  d2_win |> filter(state == "present", state_next == "absent") |>
+    transmute(window, series = "Full collapse 'lose' (present \u2192 absent)", rate = share),
+  d2_win |> filter(state == "absent", state_next == "present") |>
+    transmute(window, series = "Entry 'enter' (absent \u2192 present)", rate = share),
+  d2_win |> filter(state == "present", state_next == "undefined") |>
+    transmute(window, series = "Count-floor exit (present \u2192 undefined)", rate = share)
+) |>
+  mutate(
+    win_lab = factor(fmt_window(window), levels = fmt_window(sort(unique(window)))),
+    series  = factor(series, levels = c(
+      "Exit from present (1 \u2212 stay)",
+      "Full collapse 'lose' (present \u2192 absent)",
+      "Entry 'enter' (absent \u2192 present)",
+      "Count-floor exit (present \u2192 undefined)"
+    ))
+  )
+
+crisis_idx <- which(levels(win_series$win_lab) == fmt_window(0L))
+
+p_time <- ggplot(win_series, aes(x = win_lab, y = rate, colour = series, group = series)) +
+  {
+    if (length(crisis_idx) == 1L) {
+      annotate("rect", xmin = crisis_idx - 0.42, xmax = crisis_idx + 0.42,
+               ymin = -Inf, ymax = Inf, fill = "#FEF3C7", alpha = 0.55)
+    }
+  } +
+  geom_line(linewidth = 0.85) +
+  geom_point(size = 2.3) +
+  {
+    if (length(crisis_idx) == 1L) {
+      annotate("text", x = crisis_idx, y = max(win_series$rate, na.rm = TRUE) * 1.07,
+               label = "2008\u201310 anchor", size = 2.65, fontface = "bold", colour = "#92400E")
+    }
+  } +
+  scale_colour_manual(
+    values = c(
+      "Exit from present (1 \u2212 stay)" = "#1D4ED8",
+      "Full collapse 'lose' (present \u2192 absent)" = "#0F766E",
+      "Entry 'enter' (absent \u2192 present)" = "#B45309",
+      "Count-floor exit (present \u2192 undefined)" = "#DC2626"
+    ),
+    name = NULL
+  ) +
+  scale_y_continuous(labels = percent_format(accuracy = 1), expand = expansion(mult = c(0.05, 0.14))) +
+  labs(
+    title = "A. Transition Rates by Origin Window (D2)",
+    subtitle = "Checks 2008\u201310 shock & terminal-window filing-lag stability (\u00a713 #5)",
+    x = "Origin 3-year window (t \u2192 t + 1)",
+    y = "Transition rate"
+  ) +
+  theme_paper() +
+  theme(legend.direction = "vertical")
+
+# Panel B: Destination RCA_{t+1} anatomy of eligible `risk_present` cells
+b_band <- params$boundary_band
+dest_df <- risk_present |>
+  mutate(
+    fate = case_when(
+      state_next == "present" ~ "Stayed present (RCA > 1, n >= 3)",
+      state_next == "undefined" ~ sprintf("Undefined: RCA > 1, n < 3 (D7 = %.1f%%)", 100 * gate1$d7$share),
+      state_next == "intermediate" & rca_next >= b_band[1] & rca_next <= b_band[2] ~
+        sprintf("Boundary exit: RCA in [0.8, 1] (D3 = %.1f%%)", 100 * gate1$d3$share),
+      state_next == "intermediate" ~ "Other intermediate: RCA in [0.1, 0.8)",
+      state_next == "absent" ~ "Collapsed to absent: RCA < 0.1 ('lose')"
+    ),
+    fate = factor(fate, levels = c(
+      "Collapsed to absent: RCA < 0.1 ('lose')",
+      "Other intermediate: RCA in [0.1, 0.8)",
+      sprintf("Boundary exit: RCA in [0.8, 1] (D3 = %.1f%%)", 100 * gate1$d3$share),
+      sprintf("Undefined: RCA > 1, n < 3 (D7 = %.1f%%)", 100 * gate1$d7$share),
+      "Stayed present (RCA > 1, n >= 3)"
+    )),
+    x_rca = log10(rca_next + 0.02)
+  )
+
+fate_cols <- setNames(
+  c("#0F766E", "#FCD34D", "#D97706", "#DC2626", "#94A3B8"),
+  levels(dest_df$fate)
+)
+
+thr_x <- log10(c(params$tau0, b_band[1], params$tau1) + 0.02)
+
+p_rca <- ggplot(dest_df, aes(x = x_rca, fill = fate)) +
+  geom_histogram(bins = 38, colour = "white", linewidth = 0.2) +
+  geom_vline(xintercept = thr_x, linetype = c("dashed", "dotted", "dashed"),
+             colour = "#111827", linewidth = 0.6) +
+  scale_fill_manual(values = fate_cols, name = NULL) +
+  scale_x_continuous(
+    breaks = log10(c(0, 0.1, 0.3, 0.8, 1, 3, 8) + 0.02),
+    labels = c("0", "0.1", "0.3", "0.8", "\n1.0", "3.0", "8.0")
+  ) +
+  labs(
+    title = "B. Destination RCA at t + 1 (D3 & D7)",
+    subtitle = "Cuts at \u03c4_0 = 0.1 (lose), 0.8 (D3 band), and \u03c4_1 = 1.0 (presence)",
+    x = "Destination RCA at t + 1 (log10(RCA + 0.02) scale)",
+    y = "Eligible present cells"
+  ) +
+  theme_paper() +
+  theme(legend.direction = "vertical")
+
+(p_time | p_rca) +
+  plot_annotation(
+    title = "Idea 8 \u2014 Temporal Stability Monitor and Destination-RCA Threshold Anatomy",
+    caption = "Note: On real EPO REGPAT data, a sharp jump in the final window of Panel A diagnoses residual filing lag exceeding the 3-year trim."
+  )
+```

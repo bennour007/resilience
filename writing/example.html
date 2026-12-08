@@ -1,0 +1,1406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hook Figure Concept Gallery — Link Structure &amp; Regional Specialisation Survival</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,500;0,8..60,600;0,8..60,700;1,8..60,400&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg-page: #FAFAF9;
+      --bg-card: #FFFFFF;
+      --ink-main: #111827;
+      --ink-muted: #4B5563;
+      --ink-subtle: #6B7280;
+      --teal-deep: #0F766E;
+      --teal-bright: #14B8A6;
+      --amber-deep: #B45309;
+      --terracotta: #C2410C;
+      --crimson: #DC2626;
+      --border-soft: #E7E5E4;
+    }
+
+    body {
+      background-color: var(--bg-page);
+      color: var(--ink-main);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .font-serif-editorial {
+      font-family: 'Source Serif 4', Georgia, Cambria, serif;
+    }
+
+    .font-mono-stat {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    /* Smooth SVG element transitions */
+    .svg-smooth {
+      transition: fill 0.45s ease, stroke 0.45s ease, opacity 0.4s ease, stroke-width 0.35s ease;
+    }
+
+    /* Shockwave ring animation for Hook 2 */
+    @keyframes shockRing {
+      0% { r: 16; opacity: 0.95; stroke-width: 4; }
+      100% { r: 58; opacity: 0; stroke-width: 1; }
+    }
+
+    .shock-ring-active {
+      animation: shockRing 1.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes pulseDot {
+      0% { offset-distance: 0%; opacity: 1; }
+      85% { opacity: 1; }
+      100% { offset-distance: 100%; opacity: 0; }
+    }
+
+    @keyframes shieldGlow {
+      0%, 100% { opacity: 0.35; }
+      50% { opacity: 0.85; }
+    }
+
+    .shield-active {
+      animation: shieldGlow 1.6s ease-in-out infinite;
+    }
+
+    /* Tab panel fade */
+    .tab-panel {
+      display: none;
+      animation: fadeIn 0.25s ease-out;
+    }
+
+    .tab-panel.active {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Custom segmented control active state */
+    .seg-btn.active {
+      background-color: #111827;
+      color: #FFFFFF;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+    }
+
+    .tab-btn.active {
+      color: #111827;
+      border-bottom-color: #0F766E;
+      background-color: #FFFFFF;
+    }
+  </style>
+</head>
+<body class="min-h-screen py-6 px-4 sm:px-6 lg:px-8">
+
+  <div class="max-w-6xl mx-auto">
+
+    <!-- Editorial Masthead -->
+    <header class="mb-6 border-b border-stone-200 pb-5">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-2">
+        <span class="inline-flex items-center gap-2 text-xs font-semibold tracking-widest uppercase text-teal-800 bg-teal-50 border border-teal-200 px-3 py-1 rounded-full">
+          <span class="w-1.5 h-1.5 rounded-full bg-teal-600"></span>
+          Visual Concept Gallery &bull; Paper Hook Figures
+        </span>
+        <span class="text-xs font-mono-stat text-stone-500">
+          Calibrated to OECD REGPAT (May 2025) &bull; 250 NUTS2 &times; 646 IPC4
+        </span>
+      </div>
+      <h1 class="font-serif-editorial text-2xl sm:text-3xl font-bold text-stone-900 tracking-tight">
+        Link Structure and Regional Specialisation Survival
+      </h1>
+      <p class="mt-1.5 text-sm sm:text-base text-stone-600 max-w-3xl leading-relaxed">
+        Three candidate editorial &ldquo;Hook Figures&rdquo; designed for page 1&ndash;3 of the manuscript. Each translates the core finding&mdash;that <em>how</em> local supporting technologies are wired matters as much as <em>how many</em> exist&mdash;into an immediate visual argument.
+      </p>
+    </header>
+
+    <!-- Top Tab Navigation -->
+    <nav class="flex flex-col sm:flex-row gap-2 sm:gap-1 border-b border-stone-200 mb-6" role="tablist" aria-label="Hook Figure Prototypes">
+      <button
+        id="tab-btn-1"
+        class="tab-btn active text-left px-4 py-3 rounded-t-xl border-b-2 border-transparent text-sm font-semibold text-stone-500 hover:text-stone-900 transition-colors cursor-pointer"
+        onclick="switchTab(1)"
+        role="tab"
+        aria-selected="true"
+      >
+        <span class="block text-[11px] font-mono-stat uppercase tracking-wider text-teal-700 mb-0.5">Hook 1 &bull; Iso-Density Map</span>
+        The Survival Topography
+      </button>
+      <button
+        id="tab-btn-2"
+        class="tab-btn text-left px-4 py-3 rounded-t-xl border-b-2 border-transparent text-sm font-semibold text-stone-500 hover:text-stone-900 transition-colors cursor-pointer"
+        onclick="switchTab(2)"
+        role="tab"
+        aria-selected="false"
+      >
+        <span class="block text-[11px] font-mono-stat uppercase tracking-wider text-amber-700 mb-0.5">Hook 2 &bull; Interactive Mechanism</span>
+        The Shock-Buffer Split
+      </button>
+      <button
+        id="tab-btn-3"
+        class="tab-btn text-left px-4 py-3 rounded-t-xl border-b-2 border-transparent text-sm font-semibold text-stone-500 hover:text-stone-900 transition-colors cursor-pointer"
+        onclick="switchTab(3)"
+        role="tab"
+        aria-selected="false"
+      >
+        <span class="block text-[11px] font-mono-stat uppercase tracking-wider text-stone-600 mb-0.5">Hook 3 &bull; Q2 Symmetry Test</span>
+        Keeping vs. Gaining Wing
+      </button>
+    </nav>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 1: HOOK 1 — THE SURVIVAL TOPOGRAPHY                               -->
+    <!-- ===================================================================== -->
+    <section id="tab-panel-1" class="tab-panel active">
+      <div class="bg-white border border-stone-200 rounded-2xl shadow-sm overflow-hidden">
+        <!-- Figure Header & Regime Toggle -->
+        <div class="px-6 pt-5 pb-4 border-b border-stone-100 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div>
+            <h2 class="font-serif-editorial text-xl font-bold text-stone-900">
+              Figure 1 (Hook): The Survival Topography at Fixed Relatedness Density
+            </h2>
+            <p class="text-xs sm:text-sm text-stone-500 mt-0.5">
+              Predicted change in 3-year exit probability (&Delta;P(exit), pp) across the architectural plane of Support Spread and Supporter Cohesion.
+            </p>
+          </div>
+          <!-- Segmented Control -->
+          <div class="inline-flex bg-stone-100 p-1 rounded-xl border border-stone-200 self-start md:self-auto" role="group" aria-label="Density Regime Toggle">
+            <button
+              id="topo-btn-t1"
+              onclick="setTopoRegime('T1')"
+              class="seg-btn px-3.5 py-2 rounded-lg text-xs font-semibold text-stone-600 hover:text-stone-900 transition-all cursor-pointer"
+            >
+              Low Density (T1: &omega; &le; 0.21)
+            </button>
+            <button
+              id="topo-btn-t3"
+              onclick="setTopoRegime('T3')"
+              class="seg-btn active px-3.5 py-2 rounded-lg text-xs font-semibold text-stone-600 hover:text-stone-900 transition-all cursor-pointer"
+            >
+              High Density (T3: &omega; &gt; 0.33)
+            </button>
+          </div>
+        </div>
+
+        <!-- Inline SVG Canvas for Hook 1 -->
+        <div class="p-4 sm:p-6 bg-stone-50/40">
+          <div class="w-full overflow-x-auto">
+            <svg id="svg-topo" viewBox="0 0 940 545" class="w-full h-auto min-w-[680px] select-none" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <!-- Diverging Colorbar Gradient -->
+                <linearGradient id="topoColorbar" x1="0" y1="1" x2="0" y2="0">
+                  <stop offset="0%" stop-color="#0F766E" />
+                  <stop offset="28%" stop-color="#2DD4BF" />
+                  <stop offset="58%" stop-color="#FAF7F2" />
+                  <stop offset="80%" stop-color="#F59E0B" />
+                  <stop offset="100%" stop-color="#B91C1C" />
+                </linearGradient>
+                <clipPath id="plotClip">
+                  <rect x="92" y="48" width="560" height="404" rx="4" />
+                </clipPath>
+                <marker id="arrowTeal" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#0F766E" />
+                </marker>
+                <marker id="arrowTerra" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#C2410C" />
+                </marker>
+              </defs>
+
+              <!-- Plot Frame Background -->
+              <rect x="92" y="48" width="560" height="404" rx="4" fill="#FAF7F2" stroke="#D6D3D1" stroke-width="1" />
+
+              <!-- Dynamic 2D Heatmap Surface Group (populated via JS) -->
+              <g id="topo-heatmap" clip-path="url(#plotClip)"></g>
+
+              <!-- Subtle Architectural Gridlines -->
+              <g stroke="#111827" stroke-opacity="0.08" stroke-dasharray="3 3" stroke-width="1">
+                <line x1="232" y1="48" x2="232" y2="452" />
+                <line x1="372" y1="48" x2="372" y2="452" />
+                <line x1="512" y1="48" x2="512" y2="452" />
+                <line x1="92" y1="149" x2="652" y2="149" />
+                <line x1="92" y1="250" x2="652" y2="250" />
+                <line x1="92" y1="351" x2="652" y2="351" />
+              </g>
+
+              <!-- Dynamic Iso-Contour Lines & Labels (populated via JS) -->
+              <g id="topo-contours" clip-path="url(#plotClip)"></g>
+
+              <!-- Plot Outer Border -->
+              <rect x="92" y="48" width="560" height="404" rx="4" fill="none" stroke="#9CA3AF" stroke-width="1.2" />
+
+              <!-- Four Corner Archetype Badges with Mini-Network Glyphs -->
+              <!-- 1. TOP-LEFT: Tight Clique (Lock-in Trap) -->
+              <g transform="translate(106, 60)">
+                <rect x="0" y="0" width="186" height="62" rx="8" fill="#FFFFFF" fill-opacity="0.94" stroke="#DC2626" stroke-width="1.2" />
+                <!-- Mini-network glyph: tight clique -->
+                <g transform="translate(28, 31)">
+                  <!-- Amber clique chords -->
+                  <line x1="-13" y1="-12" x2="13" y2="-12" stroke="#D97706" stroke-width="2" />
+                  <line x1="-13" y1="-12" x2="-13" y2="12" stroke="#D97706" stroke-width="2" />
+                  <line x1="13" y1="-12" x2="13" y2="12" stroke="#D97706" stroke-width="2" />
+                  <line x1="-13" y1="12" x2="13" y2="12" stroke="#D97706" stroke-width="2" />
+                  <line x1="-13" y1="-12" x2="13" y2="12" stroke="#D97706" stroke-width="1.4" opacity="0.7" />
+                  <line x1="13" y1="-12" x2="-13" y2="12" stroke="#D97706" stroke-width="1.4" opacity="0.7" />
+                  <!-- Nodes -->
+                  <circle cx="-13" cy="-12" r="4" fill="#F59E0B" stroke="#78350F" stroke-width="1" />
+                  <circle cx="13" cy="-12" r="4" fill="#F59E0B" stroke="#78350F" stroke-width="1" />
+                  <circle cx="-13" cy="12" r="4" fill="#F59E0B" stroke="#78350F" stroke-width="1" />
+                  <circle cx="13" cy="12" r="4" fill="#F59E0B" stroke="#78350F" stroke-width="1" />
+                  <!-- Focal diamond -->
+                  <polygon points="0,-6 6,0 0,6 -6,0" fill="#111827" stroke="#FFFFFF" stroke-width="1" />
+                </g>
+                <text x="54" y="23" font-size="11.5" font-weight="700" fill="#991B1B">Tight Clique</text>
+                <text x="54" y="38" font-size="10" font-weight="600" fill="#B45309">Lock-In Trap</text>
+                <text id="badge-tl-stat" x="54" y="52" font-size="9.5" class="font-mono-stat" fill="#6B7280">T3: +9 pp exit risk</text>
+              </g>
+
+              <!-- 2. TOP-RIGHT: Broad Cohesive Core -->
+              <g transform="translate(468, 60)">
+                <rect x="0" y="0" width="170" height="58" rx="8" fill="#FFFFFF" fill-opacity="0.92" stroke="#D6D3D1" stroke-width="1" />
+                <g transform="translate(27, 29)">
+                  <line x1="-15" y1="-11" x2="15" y2="-11" stroke="#D97706" stroke-width="1.4" opacity="0.75" />
+                  <line x1="-15" y1="11" x2="15" y2="11" stroke="#D97706" stroke-width="1.4" opacity="0.75" />
+                  <line x1="-15" y1="-11" x2="-15" y2="11" stroke="#D97706" stroke-width="1.4" opacity="0.75" />
+                  <line x1="15" y1="-11" x2="15" y2="11" stroke="#D97706" stroke-width="1.4" opacity="0.75" />
+                  <line x1="0" y1="0" x2="-15" y2="-11" stroke="#64748B" stroke-width="1.2" />
+                  <line x1="0" y1="0" x2="15" y2="-11" stroke="#64748B" stroke-width="1.2" />
+                  <line x1="0" y1="0" x2="-15" y2="11" stroke="#64748B" stroke-width="1.2" />
+                  <line x1="0" y1="0" x2="15" y2="11" stroke="#64748B" stroke-width="1.2" />
+                  <circle cx="-15" cy="-11" r="3.6" fill="#0F766E" />
+                  <circle cx="15" cy="-11" r="3.6" fill="#2563EB" />
+                  <circle cx="-15" cy="11" r="3.6" fill="#0F766E" />
+                  <circle cx="15" cy="11" r="3.6" fill="#2563EB" />
+                  <polygon points="0,-5.5 5.5,0 0,5.5 -5.5,0" fill="#111827" stroke="#FFFFFF" stroke-width="1" />
+                </g>
+                <text x="52" y="23" font-size="11" font-weight="700" fill="#1F2937">Broad Cohesive</text>
+                <text x="52" y="37" font-size="10" fill="#4B5563">Core Cluster</text>
+                <text id="badge-tr-stat" x="52" y="50" font-size="9.2" class="font-mono-stat" fill="#6B7280">T3: &minus;8 pp (mixed)</text>
+              </g>
+
+              <!-- 3. BOTTOM-LEFT: Narrow Isolated Links -->
+              <g transform="translate(106, 382)">
+                <rect x="0" y="0" width="174" height="58" rx="8" fill="#FFFFFF" fill-opacity="0.92" stroke="#D6D3D1" stroke-width="1" />
+                <g transform="translate(27, 29)">
+                  <line x1="0" y1="0" x2="-14" y2="-10" stroke="#475569" stroke-width="2.4" />
+                  <line x1="0" y1="0" x2="14" y2="9" stroke="#94A3B8" stroke-width="0.9" stroke-dasharray="2 2" />
+                  <circle cx="-14" cy="-10" r="4.5" fill="#64748B" />
+                  <circle cx="14" cy="9" r="2.8" fill="#CBD5E1" stroke="#64748B" stroke-width="0.8" />
+                  <polygon points="0,-5.5 5.5,0 0,5.5 -5.5,0" fill="#111827" stroke="#FFFFFF" stroke-width="1" />
+                </g>
+                <text x="52" y="23" font-size="11" font-weight="700" fill="#1F2937">Narrow Isolated</text>
+                <text x="52" y="37" font-size="10" fill="#4B5563">Single-Anchor</text>
+                <text id="badge-bl-stat" x="52" y="50" font-size="9.2" class="font-mono-stat" fill="#6B7280">Baseline (0 pp)</text>
+              </g>
+
+              <!-- 4. BOTTOM-RIGHT: Multi-Anchor Bridge (Safe Harbor) -->
+              <g transform="translate(450, 378)">
+                <rect x="0" y="0" width="188" height="62" rx="8" fill="#FFFFFF" fill-opacity="0.95" stroke="#0F766E" stroke-width="1.4" />
+                <g transform="translate(28, 31)">
+                  <line x1="0" y1="0" x2="-15" y2="-13" stroke="#0F766E" stroke-width="1.6" />
+                  <line x1="0" y1="0" x2="15" y2="-13" stroke="#2563EB" stroke-width="1.6" />
+                  <line x1="0" y1="0" x2="-15" y2="13" stroke="#7C3AED" stroke-width="1.6" />
+                  <line x1="0" y1="0" x2="15" y2="13" stroke="#475569" stroke-width="1.6" />
+                  <circle cx="-15" cy="-13" r="4" fill="#0F766E" />
+                  <circle cx="15" cy="-13" r="4" fill="#2563EB" />
+                  <circle cx="-15" cy="13" r="4" fill="#7C3AED" />
+                  <circle cx="15" cy="13" r="4" fill="#475569" />
+                  <polygon points="0,-6 6,0 0,6 -6,0" fill="#0F766E" stroke="#FFFFFF" stroke-width="1.2" />
+                </g>
+                <text x="54" y="23" font-size="11.5" font-weight="700" fill="#0F766E">Multi-Anchor Bridge</text>
+                <text x="54" y="38" font-size="10" font-weight="600" fill="#115E59">Safe Harbor</text>
+                <text id="badge-br-stat" x="54" y="52" font-size="9.5" class="font-mono-stat" fill="#0F766E">T3: &minus;17 pp exit risk</text>
+              </g>
+
+              <!-- X-Axis Labels & Ticks -->
+              <g font-size="11" fill="#4B5563" text-anchor="middle">
+                <text x="92" y="472" class="font-mono-stat">Q1</text>
+                <text x="232" y="472" class="font-mono-stat">Q2</text>
+                <text x="372" y="472" class="font-mono-stat">Q3</text>
+                <text x="512" y="472" class="font-mono-stat">Q4</text>
+                <text x="652" y="472" class="font-mono-stat">Q5</text>
+                <text x="372" y="497" font-size="12.5" font-weight="600" fill="#111827">
+                  Support Spread (&minus;log HHI):  Narrow Concentration  &rarr;  Broad Portfolio
+                </text>
+                <text x="372" y="514" font-size="10.5" fill="#6B7280">
+                  Holding relatedness density &omega; fixed within tercile (net of Region&times;Window FE, Tech&times;Window FE, depth &ell;, history h)
+                </text>
+              </g>
+
+              <!-- Y-Axis Labels & Ticks -->
+              <g font-size="11" fill="#4B5563" text-anchor="end">
+                <text x="82" y="456" class="font-mono-stat">Q1</text>
+                <text x="82" y="355" class="font-mono-stat">Q2</text>
+                <text x="82" y="254" class="font-mono-stat">Q3</text>
+                <text x="82" y="153" class="font-mono-stat">Q4</text>
+                <text x="82" y="53" class="font-mono-stat">Q5</text>
+              </g>
+              <text x="26" y="250" font-size="12.5" font-weight="600" fill="#111827" text-anchor="middle" transform="rotate(-90 26 250)">
+                Supporter Cohesion:  Independent Bridges  &rarr;  Redundant Clique
+              </text>
+
+              <!-- Top Banner inside SVG indicating Active Regime -->
+              <text id="topo-top-banner" x="92" y="30" font-size="12.5" font-weight="700" fill="#0F766E">
+                ACTIVE REGIME: High Relatedness Density (T3: &omega; &isin; (0.33, 1.00]) &mdash; Architecture Fully Active
+              </text>
+
+              <!-- RIGHT SIDEBAR: Colorbar + Hypothesis Compass + Regime Stat Box -->
+              <!-- Colorbar -->
+              <g transform="translate(684, 52)">
+                <text x="0" y="-6" font-size="11" font-weight="700" fill="#111827">Predicted &Delta;P(exit)</text>
+                <rect x="0" y="6" width="18" height="175" rx="3" fill="url(#topoColorbar)" stroke="#CBD5E1" stroke-width="0.8" />
+                <g font-size="10" class="font-mono-stat" fill="#4B5563">
+                  <text x="26" y="14">+12 pp (Lock-in)</text>
+                  <text x="26" y="49">+5 pp</text>
+                  <text x="26" y="109">0 pp (Baseline)</text>
+                  <text x="26" y="144">&minus;8 pp</text>
+                  <text x="26" y="180" fill="#0F766E" font-weight="600">&minus;18 pp (Buffered)</text>
+                </g>
+              </g>
+
+              <!-- Hypothesis Compass Inset -->
+              <g transform="translate(684, 258)">
+                <rect x="0" y="0" width="234" height="114" rx="10" fill="#FFFFFF" stroke="#E7E5E4" stroke-width="1.2" />
+                <text x="14" y="21" font-size="11" font-weight="700" fill="#111827" letter-spacing="0.03em">HYPOTHESIS COMPASS</text>
+                <line x1="14" y1="29" x2="220" y2="29" stroke="#F3F4F6" stroke-width="1" />
+
+                <!-- Mini Compass Diagram -->
+                <g transform="translate(48, 72)">
+                  <rect x="-26" y="-26" width="52" height="52" rx="4" fill="#FAFAF9" stroke="#D6D3D1" stroke-width="1" />
+                  <!-- H1 Arrow -> Bottom-Right (Teal) -->
+                  <line x1="-10" y1="-10" x2="17" y2="17" stroke="#0F766E" stroke-width="2.2" marker-end="url(#arrowTeal)" />
+                  <!-- H1' Arrow -> Top-Left (Terra) -->
+                  <line x1="10" y1="10" x2="-17" y2="-17" stroke="#C2410C" stroke-width="2.2" marker-end="url(#arrowTerra)" />
+                </g>
+
+                <text x="86" y="54" font-size="10.5" font-weight="700" fill="#0F766E">H1: Portfolio Buffering</text>
+                <text x="86" y="67" font-size="9.5" fill="#4B5563">Safe zone bottom-right</text>
+
+                <text x="86" y="88" font-size="10.5" font-weight="700" fill="#C2410C">H1&prime;: Cluster Anchoring</text>
+                <text x="86" y="101" font-size="9.5" fill="#4B5563">Safe zone top-left</text>
+              </g>
+
+              <!-- Regime Swing Callout Card -->
+              <g transform="translate(684, 386)">
+                <rect id="topo-stat-box" x="0" y="0" width="234" height="66" rx="10" fill="#F0FDFA" stroke="#99F6E4" stroke-width="1.2" />
+                <text id="topo-stat-kicker" x="14" y="21" font-size="10" font-weight="700" fill="#0F766E" letter-spacing="0.04em">WITHIN-TERCILE SURVIVAL SWING</text>
+                <text id="topo-stat-val" x="14" y="43" font-size="18" font-weight="700" class="font-mono-stat" fill="#111827">~26 pp gap</text>
+                <text id="topo-stat-sub" x="14" y="58" font-size="9.5" fill="#4B5563">Same high &omega; tier (base exit = 35.0%)</text>
+              </g>
+            </svg>
+          </div>
+        </div>
+
+        <!-- How to Read This Hook (3-column strip) -->
+        <div class="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-stone-200 border-t border-stone-200 bg-white">
+          <div class="p-5">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-stone-400 mb-1.5">1. What It Shows</h3>
+            <p class="text-sm text-stone-700 leading-relaxed">
+              Every point inside the square shares the <strong>same relatedness density tier (&omega;)</strong>. Standard relatedness models collapse this entire plane to a single number; our topography uncovers a <strong>~26 percentage-point survival gradient</strong> hidden inside high-density regions.
+            </p>
+          </div>
+          <div class="p-5">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-teal-700 mb-1.5">2. Reading H1 vs. H1&prime;</h3>
+            <p class="text-sm text-stone-700 leading-relaxed">
+              In <strong>High Density (T3)</strong>, the empirical gradient aligns cleanly with <strong>H1 (Portfolio Buffering)</strong>: cool teal in the bottom-right (broad, independent bridges: &minus;17 pp) and warm terracotta in the top-left (redundant cliques: +9 pp). Toggle to <strong>T1</strong> to see the surface flatten when density is too sparse for redundancy to bite.
+            </p>
+          </div>
+          <div class="p-5">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-amber-700 mb-1.5">3. Why It Hooks the Reader</h3>
+            <p class="text-sm text-stone-700 leading-relaxed">
+              It visually resolves both the pooled Cohesion null and Zhu, Guo &amp; He (2021) in a single glance: link architecture is <strong>density-contingent</strong>, and second-order clique lock-in emerges precisely where standard theory assumes capabilities are safest.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 2: HOOK 2 — THE SHOCK-BUFFER SPLIT                                -->
+    <!-- ===================================================================== -->
+    <section id="tab-panel-2" class="tab-panel">
+      <div class="bg-white border border-stone-200 rounded-2xl shadow-sm overflow-hidden">
+        <!-- Header & Simulation Controls -->
+        <div class="px-6 pt-5 pb-4 border-b border-stone-100 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div>
+            <h2 class="font-serif-editorial text-xl font-bold text-stone-900">
+              Figure 1 (Hook): The Shock-Buffer Split at Identical Density (&omega; = 0.45)
+            </h2>
+            <p class="text-xs sm:text-sm text-stone-500 mt-0.5">
+              Why two specializations with identical relatedness density experience opposite fates when a sector shock hits one supporting technology.
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              id="btn-simulate-shock"
+              onclick="simulateShock()"
+              class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer"
+            >
+              <span>&#9889;</span> Simulate Sector Shock
+            </button>
+            <button
+              id="btn-reset-shock"
+              onclick="resetShock()"
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-semibold border border-stone-200 transition-colors cursor-pointer"
+            >
+              &#8634; Reset
+            </button>
+          </div>
+        </div>
+
+        <!-- Status Ribbon -->
+        <div class="px-6 py-2.5 bg-stone-50 border-b border-stone-100 flex items-center justify-between text-xs">
+          <span id="shock-status-text" class="font-medium text-stone-600">
+            <span class="inline-block w-2 h-2 rounded-full bg-teal-600 mr-1.5"></span>
+            Baseline state: Both focal technologies sit at identical relatedness density (&omega; = 0.45) with K = 4 supporters. Click <strong>Simulate Sector Shock</strong>.
+          </span>
+          <span class="font-mono-stat text-[11px] text-stone-400 hidden sm:inline">Interactive mechanism diagram</span>
+        </div>
+
+        <!-- Inline SVG Canvas for Hook 2 -->
+        <div class="p-4 sm:p-6 bg-stone-50/40">
+          <div class="w-full overflow-x-auto">
+            <svg id="svg-shock" viewBox="0 0 940 505" class="w-full h-auto min-w-[700px] select-none" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <marker id="flowArrowTerra" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#C2410C" />
+                </marker>
+                <marker id="flowArrowTeal" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#0F766E" />
+                </marker>
+              </defs>
+
+              <!-- ==================== TRACK A: REDUNDANT CLIQUE (TOP) ==================== -->
+              <rect x="16" y="14" width="582" height="222" rx="12" fill="#FFFFFF" stroke="#E7E5E4" stroke-width="1.2" />
+              <rect x="28" y="25" width="376" height="24" rx="6" fill="#FEF3C7" />
+              <text x="38" y="41" font-size="11.5" font-weight="700" fill="#92400E">
+                A. Redundant Clique  |  Same &omega; = 0.45 (Low Spread, High Cohesion)
+              </text>
+
+              <!-- Track A Status Pill -->
+              <rect id="trackA-pill-bg" x="444" y="25" width="142" height="24" rx="12" fill="#F3F4F6" class="svg-smooth" />
+              <text id="trackA-pill-txt" x="515" y="41" font-size="10.5" font-weight="700" text-anchor="middle" fill="#4B5563">
+                Equilibrium
+              </text>
+
+              <!-- Track A Network (Focal at 220, 145; Supporters clustered tightly on right/around) -->
+              <!-- Focal-to-Supporter spokes -->
+              <g id="trackA-spokes" stroke="#94A3B8" stroke-width="2" class="svg-smooth">
+                <line x1="168" y1="142" x2="292" y2="86" />
+                <line x1="168" y1="142" x2="368" y2="112" />
+                <line x1="168" y1="142" x2="352" y2="188" />
+                <line x1="168" y1="142" x2="278" y2="196" />
+              </g>
+
+              <!-- Heavy Amber Inter-Supporter Clique Chords -->
+              <g id="trackA-chords" stroke="#D97706" stroke-width="3.2" stroke-opacity="0.78" class="svg-smooth">
+                <line id="chord-12" x1="292" y1="86" x2="368" y2="112" />
+                <line id="chord-13" x1="292" y1="86" x2="352" y2="188" />
+                <line id="chord-14" x1="292" y1="86" x2="278" y2="196" />
+                <line id="chord-23" x1="368" y1="112" x2="352" y2="188" />
+                <line id="chord-24" x1="368" y1="112" x2="278" y2="196" />
+                <line id="chord-34" x1="352" y1="188" x2="278" y2="196" />
+              </g>
+
+              <!-- Track A Shockwave Ring on S1 (292, 86) -->
+              <circle id="shock-ring-A" cx="292" cy="86" r="16" fill="none" stroke="#DC2626" stroke-width="3" opacity="0" />
+
+              <!-- Track A Supporters -->
+              <g>
+                <circle id="A-s1" cx="292" cy="86" r="16" fill="#F59E0B" stroke="#78350F" stroke-width="1.8" class="svg-smooth" />
+                <text x="292" y="90" font-size="10.5" font-weight="700" text-anchor="middle" fill="#FFFFFF">S1</text>
+
+                <circle id="A-s2" cx="368" cy="112" r="15" fill="#F59E0B" stroke="#78350F" stroke-width="1.8" class="svg-smooth" />
+                <text x="368" y="116" font-size="10.5" font-weight="700" text-anchor="middle" fill="#FFFFFF">S2</text>
+
+                <circle id="A-s3" cx="352" cy="188" r="15" fill="#F59E0B" stroke="#78350F" stroke-width="1.8" class="svg-smooth" />
+                <text x="352" y="192" font-size="10.5" font-weight="700" text-anchor="middle" fill="#FFFFFF">S3</text>
+
+                <circle id="A-s4" cx="278" cy="196" r="15" fill="#F59E0B" stroke="#78350F" stroke-width="1.8" class="svg-smooth" />
+                <text x="278" y="200" font-size="10.5" font-weight="700" text-anchor="middle" fill="#FFFFFF">S4</text>
+              </g>
+
+              <!-- Track A Focal Diamond -->
+              <g id="A-focal-group" transform="translate(168, 142)">
+                <polygon id="A-focal" points="0,-22 22,0 0,22 -22,0" fill="#111827" stroke="#FFFFFF" stroke-width="2" class="svg-smooth" />
+                <text x="0" y="4" font-size="11" font-weight="700" text-anchor="middle" fill="#FFFFFF">Focal</text>
+                <!-- Crack overlay (hidden until collapse) -->
+                <path id="A-crack" d="M -8,-10 L 1,-1 L -4,5 L 6,13" fill="none" stroke="#FEE2E2" stroke-width="2" opacity="0" class="svg-smooth" />
+              </g>
+
+              <!-- Track A Mechanism Annotation -->
+              <g transform="translate(424, 96)">
+                <text id="A-note-1" x="0" y="0" font-size="11" font-weight="700" fill="#92400E">Dense clique chords</text>
+                <text id="A-note-2" x="0" y="17" font-size="10" fill="#6B7280">Supporters share the same</text>
+                <text id="A-note-3" x="0" y="31" font-size="10" fill="#6B7280">demand/tech base (high coh).</text>
+                <text id="A-note-4" x="0" y="52" font-size="10" font-weight="600" fill="#DC2626" opacity="0" class="svg-smooth">
+                  &rarr; Shock cascades S1 &rarr; S2, S3, S4
+                </text>
+                <text id="A-note-5" x="0" y="67" font-size="10" font-weight="600" fill="#DC2626" opacity="0" class="svg-smooth">
+                  &rarr; Focal support collapses together
+                </text>
+              </g>
+
+              <!-- ==================== TRACK B: MULTI-ANCHOR BRIDGE (BOTTOM) ==================== -->
+              <rect x="16" y="254" width="582" height="232" rx="12" fill="#FFFFFF" stroke="#E7E5E4" stroke-width="1.2" />
+              <rect x="28" y="265" width="388" height="24" rx="6" fill="#CCFBF1" />
+              <text x="38" y="281" font-size="11.5" font-weight="700" fill="#115E59">
+                B. Multi-Anchor Bridge  |  Same &omega; = 0.45 (High Spread, Low Cohesion)
+              </text>
+
+              <!-- Track B Status Pill -->
+              <rect id="trackB-pill-bg" x="444" y="265" width="142" height="24" rx="12" fill="#F3F4F6" class="svg-smooth" />
+              <text id="trackB-pill-txt" x="515" y="281" font-size="10.5" font-weight="700" text-anchor="middle" fill="#4B5563">
+                Equilibrium
+              </text>
+
+              <!-- Subtle Dashed Sector Dividers around Track B -->
+              <g stroke="#E5E7EB" stroke-dasharray="3 3" stroke-width="1">
+                <line x1="252" y1="312" x2="252" y2="468" />
+                <line x1="120" y1="390" x2="384" y2="390" />
+              </g>
+
+              <!-- Track B Spokes (NO inter-supporter chords!) -->
+              <g>
+                <line id="B-spoke-1" x1="252" y1="390" x2="156" y2="334" stroke="#0F766E" stroke-width="2.4" class="svg-smooth" />
+                <line id="B-spoke-2" x1="252" y1="390" x2="348" y2="334" stroke="#2563EB" stroke-width="2.4" class="svg-smooth" />
+                <line id="B-spoke-3" x1="252" y1="390" x2="348" y2="446" stroke="#7C3AED" stroke-width="2.4" class="svg-smooth" />
+                <line id="B-spoke-4" x1="252" y1="390" x2="156" y2="446" stroke="#475569" stroke-width="2.4" class="svg-smooth" />
+              </g>
+
+              <!-- Track B Containment Barrier around S1 (hidden until shock) -->
+              <circle id="B-contain-ring" cx="156" cy="334" r="25" fill="none" stroke="#DC2626" stroke-width="1.6" stroke-dasharray="4 3" opacity="0" class="svg-smooth" />
+              <circle id="shock-ring-B" cx="156" cy="334" r="16" fill="none" stroke="#DC2626" stroke-width="3" opacity="0" />
+
+              <!-- Track B Reinforcement Rings on S2, S3, S4 (hidden until shock) -->
+              <circle id="B-shield-2" cx="348" cy="334" r="22" fill="none" stroke="#14B8A6" stroke-width="2.5" opacity="0" />
+              <circle id="B-shield-3" cx="348" cy="446" r="22" fill="none" stroke="#14B8A6" stroke-width="2.5" opacity="0" />
+              <circle id="B-shield-4" cx="156" cy="446" r="22" fill="none" stroke="#14B8A6" stroke-width="2.5" opacity="0" />
+
+              <!-- Track B Supporters (4 distinct IPC sections) -->
+              <g>
+                <circle id="B-s1" cx="156" cy="334" r="16" fill="#0F766E" stroke="#FFFFFF" stroke-width="2" class="svg-smooth" />
+                <text x="156" y="338" font-size="10.5" font-weight="700" text-anchor="middle" fill="#FFFFFF">S1</text>
+                <text x="114" y="338" font-size="9.5" font-weight="600" text-anchor="end" fill="#6B7280">Sec A</text>
+
+                <circle id="B-s2" cx="348" cy="334" r="16" fill="#2563EB" stroke="#FFFFFF" stroke-width="2" class="svg-smooth" />
+                <text x="348" y="338" font-size="10.5" font-weight="700" text-anchor="middle" fill="#FFFFFF">S2</text>
+                <text x="372" y="338" font-size="9.5" font-weight="600" text-anchor="start" fill="#6B7280">Sec C</text>
+
+                <circle id="B-s3" cx="348" cy="446" r="16" fill="#7C3AED" stroke="#FFFFFF" stroke-width="2" class="svg-smooth" />
+                <text x="348" y="450" font-size="10.5" font-weight="700" text-anchor="middle" fill="#FFFFFF">S3</text>
+                <text x="372" y="450" font-size="9.5" font-weight="600" text-anchor="start" fill="#6B7280">Sec G</text>
+
+                <circle id="B-s4" cx="156" cy="446" r="16" fill="#475569" stroke="#FFFFFF" stroke-width="2" class="svg-smooth" />
+                <text x="156" y="450" font-size="10.5" font-weight="700" text-anchor="middle" fill="#FFFFFF">S4</text>
+                <text x="114" y="450" font-size="9.5" font-weight="600" text-anchor="end" fill="#6B7280">Sec H</text>
+              </g>
+
+              <!-- Track B Focal Diamond -->
+              <g transform="translate(252, 390)">
+                <polygon id="B-focal" points="0,-22 22,0 0,22 -22,0" fill="#0F766E" stroke="#FFFFFF" stroke-width="2" class="svg-smooth" />
+                <text x="0" y="4" font-size="11" font-weight="700" text-anchor="middle" fill="#FFFFFF">Focal</text>
+              </g>
+
+              <!-- Track B Mechanism Annotation -->
+              <g transform="translate(424, 344)">
+                <text x="0" y="0" font-size="11" font-weight="700" fill="#115E59">Zero inter-supporter chords</text>
+                <text x="0" y="17" font-size="10" fill="#6B7280">Supporters span independent</text>
+                <text x="0" y="31" font-size="10" fill="#6B7280">technological domains (low coh).</text>
+                <text id="B-note-4" x="0" y="52" font-size="10" font-weight="600" fill="#0F766E" opacity="0" class="svg-smooth">
+                  &rarr; Shock stops dead at S1
+                </text>
+                <text id="B-note-5" x="0" y="67" font-size="10" font-weight="600" fill="#0F766E" opacity="0" class="svg-smooth">
+                  &rarr; S2, S3, S4 stabilize focal node
+                </text>
+              </g>
+
+              <!-- ==================== FLOW ARROWS TO EMPIRICAL OUTCOME PANEL ==================== -->
+              <path d="M 600 130 C 618 130, 620 155, 636 155" fill="none" stroke="#C2410C" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#flowArrowTerra)" />
+              <path d="M 600 370 C 618 370, 620 345, 636 345" fill="none" stroke="#0F766E" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#flowArrowTeal)" />
+
+              <!-- ==================== RIGHT PANEL: EMPIRICAL OUTCOME AT HIGH DENSITY T3 ==================== -->
+              <rect id="outcome-card" x="644" y="14" width="280" height="472" rx="12" fill="#FFFFFF" stroke="#E7E5E4" stroke-width="1.2" class="svg-smooth" />
+              <text x="664" y="42" font-size="12" font-weight="700" fill="#111827">Observed Survival Shift</text>
+              <text x="664" y="58" font-size="10.5" fill="#6B7280">High Density (T3: &omega; &gt; 0.33) &bull; REGPAT</text>
+              <line x1="664" y1="70" x2="904" y2="70" stroke="#F3F4F6" stroke-width="1" />
+
+              <!-- Bar Chart Area (x: 664..896 -> 0% to 55% exit rate) -->
+              <!-- Baseline 35% Vertical Reference Line: 664 + (35/55)*220 = 664 + 140 = 804 -->
+              <line x1="804" y1="92" x2="804" y2="395" stroke="#6B7280" stroke-width="1.2" stroke-dasharray="4 3" />
+              <text x="804" y="86" font-size="9.5" font-weight="600" text-anchor="middle" fill="#4B5563">Base exit: 35.0%</text>
+
+              <!-- Clique Outcome Bar (44% -> width = (44/55)*220 = 176) -->
+              <text x="664" y="132" font-size="11.5" font-weight="700" fill="#991B1B">A. Redundant Clique</text>
+              <text x="664" y="146" font-size="9.5" fill="#6B7280">Low Spread + High Cohesion (Q5)</text>
+              <rect x="664" y="156" width="220" height="34" rx="6" fill="#F5F5F4" />
+              <rect id="bar-clique" x="664" y="156" width="176" height="34" rx="6" fill="#DC2626" opacity="0.88" class="svg-smooth" />
+              <text x="846" y="177" font-size="12.5" font-weight="700" class="font-mono-stat" fill="#991B1B">44%</text>
+              <text x="674" y="177" font-size="10.5" font-weight="600" fill="#FFFFFF">Exit risk (+9 pp)</text>
+
+              <!-- Bridge Outcome Bar (18% -> width = (18/55)*220 = 72) -->
+              <text x="664" y="322" font-size="11.5" font-weight="700" fill="#0F766E">B. Multi-Anchor Bridge</text>
+              <text x="664" y="336" font-size="9.5" fill="#6B7280">High Spread (Q5) + Low Cohesion</text>
+              <rect x="664" y="346" width="220" height="34" rx="6" fill="#F5F5F4" />
+              <rect id="bar-bridge" x="664" y="346" width="72" height="34" rx="6" fill="#0F766E" opacity="0.92" class="svg-smooth" />
+              <text x="744" y="367" font-size="12.5" font-weight="700" class="font-mono-stat" fill="#0F766E">18%</text>
+              <text x="780" y="367" font-size="10" font-weight="600" fill="#0F766E">(&minus;17 pp)</text>
+
+              <!-- Central Gap Callout Box between the two bars -->
+              <g transform="translate(664, 214)">
+                <rect id="gap-badge" x="0" y="0" width="240" height="82" rx="10" fill="#FAFAF9" stroke="#D6D3D1" stroke-width="1.2" class="svg-smooth" />
+                <text x="120" y="23" font-size="10" font-weight="700" text-anchor="middle" fill="#6B7280" letter-spacing="0.05em">
+                  EMPIRICAL SURVIVAL GAP
+                </text>
+                <text x="120" y="50" font-size="22" font-weight="700" text-anchor="middle" class="font-mono-stat" fill="#111827">
+                  26 pp
+                </text>
+                <text x="120" y="69" font-size="10" text-anchor="middle" fill="#4B5563">
+                  2.4&times; lower exit probability at identical &omega;
+                </text>
+              </g>
+
+              <!-- X-Axis Scale for Outcome Panel -->
+              <g font-size="9.5" class="font-mono-stat" fill="#9CA3AF" text-anchor="middle">
+                <text x="664" y="414">0%</text>
+                <text x="744" y="414">20%</text>
+                <text x="824" y="414">40%</text>
+                <text x="884" y="414">55%</text>
+              </g>
+              <text x="784" y="434" font-size="10" text-anchor="middle" fill="#6B7280">Predicted 3-year P(exit)</text>
+              <text x="784" y="468" font-size="9.2" text-anchor="middle" fill="#9CA3AF">Source: REGPAT Table 1 &amp; Fig. 1 (K &ge; 2, T3)</text>
+            </svg>
+          </div>
+        </div>
+
+        <!-- How to Read This Hook -->
+        <div class="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-stone-200 border-t border-stone-200 bg-white">
+          <div class="p-5">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-stone-400 mb-1.5">1. What It Shows</h3>
+            <p class="text-sm text-stone-700 leading-relaxed">
+              A side-by-side causal intuition at <strong>identical relatedness density (&omega; = 0.45)</strong>. Both focal technologies have four strong local supporters, yet their internal wiring produces radically different vulnerability to a single sector disruption.
+            </p>
+          </div>
+          <div class="p-5">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-teal-700 mb-1.5">2. Plain-English Resilience</h3>
+            <p class="text-sm text-stone-700 leading-relaxed">
+              In a <strong>Redundant Clique</strong>, inter-supporter chords act as contagion channels: a shock to one domain drags down its tightly coupled neighbors. In a <strong>Multi-Anchor Bridge</strong>, missing chords act as firebreaks&mdash;independent domains absorb the hit and keep the capability alive.
+            </p>
+          </div>
+          <div class="p-5">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-amber-700 mb-1.5">3. Why It Hooks the Reader</h3>
+            <p class="text-sm text-stone-700 leading-relaxed">
+              Directly bridges your framing on <strong>regional economic resilience under shocks</strong> (AI disruption, trade wars, supply crises) to the exact econometric estimands (&beta;<sub>S</sub> and &beta;<sub>C</sub>) in under ten seconds.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 3: HOOK 3 — KEEPING VS. GAINING (THE ASYMMETRY WING)              -->
+    <!-- ===================================================================== -->
+    <section id="tab-panel-3" class="tab-panel">
+      <div class="bg-white border border-stone-200 rounded-2xl shadow-sm overflow-hidden">
+        <!-- Header & Mode Toggle -->
+        <div class="px-6 pt-5 pb-4 border-b border-stone-100 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div>
+            <h2 class="font-serif-editorial text-xl font-bold text-stone-900">
+              Figure 1 (Hook): Keeping vs. Gaining &mdash; The Architectural Asymmetry Wing
+            </h2>
+            <p class="text-xs sm:text-sm text-stone-500 mt-0.5">
+              Comparing how link architecture operates on new capability acquisition (Entry) versus sustaining existing capabilities (Survival).
+            </p>
+          </div>
+          <!-- Toggle -->
+          <div class="inline-flex bg-stone-100 p-1 rounded-xl border border-stone-200 self-start md:self-auto" role="group" aria-label="Asymmetry View Mode">
+            <button
+              id="wing-btn-pooled"
+              onclick="setWingMode('pooled')"
+              class="seg-btn active px-3.5 py-2 rounded-lg text-xs font-semibold text-stone-600 hover:text-stone-900 transition-all cursor-pointer"
+            >
+              Pooled H2 Symmetry Test
+            </button>
+            <button
+              id="wing-btn-t3"
+              onclick="setWingMode('t3')"
+              class="seg-btn px-3.5 py-2 rounded-lg text-xs font-semibold text-stone-600 hover:text-stone-900 transition-all cursor-pointer"
+            >
+              High-Density T3 Focus
+            </button>
+          </div>
+        </div>
+
+        <!-- Inline SVG Canvas for Hook 3 -->
+        <div class="p-4 sm:p-6 bg-stone-50/40">
+          <div class="w-full overflow-x-auto">
+            <svg id="svg-wing" viewBox="0 0 940 475" class="w-full h-auto min-w-[700px] select-none" xmlns="http://www.w3.org/2000/svg">
+
+              <!-- Left & Right Wing Background Panels -->
+              <rect x="24" y="64" width="380" height="310" rx="10" fill="#FFFBEB" fill-opacity="0.55" stroke="#FDE68A" stroke-width="1" />
+              <rect x="536" y="64" width="380" height="310" rx="10" fill="#F0FDFA" fill-opacity="0.65" stroke="#99F6E4" stroke-width="1" />
+
+              <!-- Wing Headers -->
+              <text x="404" y="34" font-size="13.5" font-weight="700" text-anchor="end" fill="#B45309">
+                &larr; Gaining a Specialisation (Entry)
+              </text>
+              <text x="404" y="51" font-size="11" font-style="italic" text-anchor="end" fill="#92400E">
+                Capability Assembly (absent &rarr; present)
+              </text>
+
+              <text x="536" y="34" font-size="13.5" font-weight="700" text-anchor="start" fill="#0F766E">
+                Keeping a Specialisation (Survival) &rarr;
+              </text>
+              <text id="wing-right-sub" x="536" y="51" font-size="11" font-style="italic" text-anchor="start" fill="#115E59">
+                Shock Buffering (avoiding collapse: &minus;lose)
+              </text>
+
+              <!-- Center Spine Zero Axes -->
+              <line x1="404" y1="64" x2="404" y2="374" stroke="#B45309" stroke-width="1.5" />
+              <line x1="536" y1="64" x2="536" y2="374" stroke="#0F766E" stroke-width="1.5" />
+
+              <!-- Dynamic Gridlines & Axis Ticks (populated via JS) -->
+              <g id="wing-grid"></g>
+
+              <!-- Center Measure Labels -->
+              <g text-anchor="middle">
+                <rect x="414" y="138" width="112" height="54" rx="8" fill="#FFFFFF" stroke="#E7E5E4" stroke-width="1.2" />
+                <text x="470" y="161" font-size="12" font-weight="700" fill="#111827">Spread</text>
+                <text id="wing-row1-unit" x="470" y="178" font-size="10" class="font-mono-stat" fill="#6B7280">(+1 SD)</text>
+
+                <rect x="414" y="266" width="112" height="54" rx="8" fill="#FFFFFF" stroke="#E7E5E4" stroke-width="1.2" />
+                <text x="470" y="289" font-size="12" font-weight="700" fill="#111827">Cohesion</text>
+                <text id="wing-row2-unit" x="470" y="306" font-size="10" class="font-mono-stat" fill="#6B7280">(+1 SD, pooled)</text>
+              </g>
+
+              <!-- Dynamic Bars, Whiskers, and Badges (populated via JS) -->
+              <g id="wing-content"></g>
+
+              <!-- Bottom Callout Banner -->
+              <g transform="translate(24, 396)">
+                <rect id="wing-callout-bg" x="0" y="0" width="892" height="62" rx="10" fill="#FFFFFF" stroke="#E7E5E4" stroke-width="1.2" />
+                <text id="wing-callout-title" x="20" y="24" font-size="11.5" font-weight="700" fill="#111827">
+                  Pooled H2 Verdict: Spread acts 4.8&times; more strongly on collapse avoidance than on new entry (Wald &chi;&sup2;(2) = 12.67, p = 0.002).
+                </text>
+                <text id="wing-callout-body" x="20" y="44" font-size="10.8" fill="#4B5563">
+                  Note on Cohesion: The near-zero pooled H2 bar masks density heterogeneity&mdash;at High Density (T3), Cohesion raises exit risk by +9 pp while remaining neutral for entry.
+                </text>
+              </g>
+            </svg>
+          </div>
+        </div>
+
+        <!-- How to Read This Hook -->
+        <div class="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-stone-200 border-t border-stone-200 bg-white">
+          <div class="p-5">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-stone-400 mb-1.5">1. What It Shows</h3>
+            <p class="text-sm text-stone-700 leading-relaxed">
+              A mirrored comparison of the <strong>exact same architectural predictors</strong> across the two margins of regional diversification: gaining a new specialization (left wing) versus protecting an existing one from collapse (right wing).
+            </p>
+          </div>
+          <div class="p-5">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-teal-700 mb-1.5">2. Reading H2 Asymmetry</h3>
+            <p class="text-sm text-stone-700 leading-relaxed">
+              If keeping were merely the mirror image of gaining, the two wings would be balanced (&theta; = 0). Instead, the right wing stretches dramatically further: <strong>broad spread is primarily a survival shield</strong>, and at high density, clique lock-in penalizes incumbents without helping entrants.
+            </p>
+          </div>
+          <div class="p-5">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-amber-700 mb-1.5">3. Why It Hooks the Reader</h3>
+            <p class="text-sm text-stone-700 leading-relaxed">
+              Most relatedness papers study <em>entry</em> and assume survival is just entry in reverse. This butterfly chart makes your core theoretical distinction&mdash;<strong>capability assembly vs. shock buffering</strong>&mdash;unforgettable.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer Note -->
+    <footer class="mt-6 text-center text-xs text-stone-400">
+      Prototype concept gallery &bull; Inline SVG (zero external chart dependencies) &bull; Ready to adapt directly into <code class="font-mono-stat text-stone-500">summary.qmd</code> via ggplot2/patchwork or HTML/SVG.
+    </footer>
+
+  </div>
+
+  <script>
+    // =========================================================================
+    // TAB SWITCHING
+    // =========================================================================
+    function switchTab(idx) {
+      for (let i = 1; i <= 3; i++) {
+        const panel = document.getElementById(`tab-panel-${i}`);
+        const btn = document.getElementById(`tab-btn-${i}`);
+        const isActive = i === idx;
+        panel.classList.toggle('active', isActive);
+        btn.classList.toggle('active', isActive);
+        btn.setAttribute('aria-selected', String(isActive));
+      }
+    }
+
+    // =========================================================================
+    // HOOK 1: SURVIVAL TOPOGRAPHY (SMOOTH 2D SURFACE + ANALYTICAL ISO-CONTOURS)
+    // =========================================================================
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+
+    function createSvgEl(tag, attrs = {}) {
+      const el = document.createElementNS(SVG_NS, tag);
+      for (const [k, v] of Object.entries(attrs)) {
+        el.setAttribute(k, v);
+      }
+      return el;
+    }
+
+    // Diverging color interpolation: -18 pp (teal) -> 0 pp (warm cream) -> +12 pp (deep terracotta)
+    function lerpColor(hexA, hexB, t) {
+      const a = parseInt(hexA.slice(1), 16);
+      const b = parseInt(hexB.slice(1), 16);
+      const ar = (a >> 16) & 255, ag = (a >> 8) & 255, ab = a & 255;
+      const br = (b >> 16) & 255, bg = (b >> 8) & 255, bb = b & 255;
+      const r = Math.round(ar + (br - ar) * t);
+      const g = Math.round(ag + (bg - ag) * t);
+      const bl = Math.round(ab + (bb - ab) * t);
+      return `rgb(${r}, ${g}, ${bl})`;
+    }
+
+    function valueToColor(z) {
+      if (z <= 0) {
+        const t = Math.min(1, Math.abs(z) / 18);
+        if (t < 0.5) {
+          return lerpColor('#FAF7F2', '#5EEAD4', t * 2);
+        } else {
+          return lerpColor('#5EEAD4', '#0F766E', (t - 0.5) * 2);
+        }
+      } else {
+        const t = Math.min(1, z / 12);
+        if (t < 0.5) {
+          return lerpColor('#FAF7F2', '#F59E0B', t * 2);
+        } else {
+          return lerpColor('#F59E0B', '#B91C1C', (t - 0.5) * 2);
+        }
+      }
+    }
+
+    function evalTopoZ(u, v, regime) {
+      if (regime === 'T3') {
+        // High density: bottom-right = -17 pp, top-left = +9 pp
+        return -17 * Math.pow(u, 1.15) + 9 * Math.pow(v, 1.25);
+      } else {
+        // Low density: nearly flat within [-2.5, +1.2] pp
+        return -1.4 * Math.sin(u * Math.PI) - 1.8 * v + 0.9;
+      }
+    }
+
+    function renderTopo(regime) {
+      const heatmapG = document.getElementById('topo-heatmap');
+      const contoursG = document.getElementById('topo-contours');
+      heatmapG.innerHTML = '';
+      contoursG.innerHTML = '';
+
+      const x0 = 92, y0 = 48, W = 560, H = 404;
+      const cols = 32, rows = 24;
+      const cw = W / cols, ch = H / rows;
+
+      // Render smooth grid cells
+      for (let i = 0; i < cols; i++) {
+        for (let j = 0; j < rows; j++) {
+          const u = (i + 0.5) / cols;
+          const v = 1 - (j + 0.5) / rows; // top = high cohesion (v=1)
+          const z = evalTopoZ(u, v, regime);
+          const rect = createSvgEl('rect', {
+            x: (x0 + i * cw).toFixed(2),
+            y: (y0 + j * ch).toFixed(2),
+            width: (cw + 0.6).toFixed(2),
+            height: (ch + 0.6).toFixed(2),
+            fill: valueToColor(z)
+          });
+          heatmapG.appendChild(rect);
+        }
+      }
+
+      // Render crisp iso-contours
+      if (regime === 'T3') {
+        const levels = [-14, -10, -5, 0, 5];
+        levels.forEach(c => {
+          let pts = [];
+          for (let s = 0; s <= 60; s++) {
+            const u = s / 60;
+            const rhs = (c + 17 * Math.pow(u, 1.15)) / 9;
+            if (rhs >= 0 && rhs <= 1) {
+              const v = Math.pow(rhs, 1 / 1.25);
+              const px = x0 + u * W;
+              const py = y0 + (1 - v) * H;
+              pts.push([px, py]);
+            }
+          }
+          if (pts.length > 2) {
+            const d = pts.map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' ');
+            const isZero = c === 0;
+            contoursG.appendChild(createSvgEl('path', {
+              d,
+              fill: 'none',
+              stroke: isZero ? '#111827' : '#FFFFFF',
+              'stroke-width': isZero ? '2' : '1.4',
+              'stroke-dasharray': isZero ? '5 4' : 'none',
+              'stroke-opacity': isZero ? '0.75' : '0.82'
+            }));
+
+            // Place pill label near midpoint of contour
+            const mid = pts[Math.floor(pts.length * 0.52)];
+            const labelTxt = c > 0 ? `+${c} pp` : `${c === 0 ? '0' : '−' + Math.abs(c)} pp`;
+            const pill = createSvgEl('rect', {
+              x: (mid[0] - 24).toFixed(1),
+              y: (mid[1] - 10).toFixed(1),
+              width: 48,
+              height: 19,
+              rx: 9,
+              fill: isZero ? '#111827' : '#FFFFFF',
+              'fill-opacity': isZero ? '0.9' : '0.92',
+              stroke: isZero ? '#111827' : '#D6D3D1',
+              'stroke-width': '0.8'
+            });
+            const txt = createSvgEl('text', {
+              x: mid[0].toFixed(1),
+              y: (mid[1] + 3).toFixed(1),
+              'font-size': '9.5',
+              'font-weight': '700',
+              'text-anchor': 'middle',
+              class: 'font-mono-stat',
+              fill: isZero ? '#FFFFFF' : (c > 0 ? '#991B1B' : '#0F766E')
+            });
+            txt.textContent = labelTxt;
+            contoursG.appendChild(pill);
+            contoursG.appendChild(txt);
+          }
+        });
+      } else {
+        // Low Density T1: subtle flat-regime badge in center
+        const badge = createSvgEl('rect', {
+          x: 245, y: 222, width: 254, height: 56, rx: 10,
+          fill: '#FFFFFF', 'fill-opacity': '0.92', stroke: '#D6D3D1', 'stroke-width': '1.2'
+        });
+        const t1 = createSvgEl('text', {
+          x: 372, y: 245, 'font-size': '12', 'font-weight': '700', 'text-anchor': 'middle', fill: '#374151'
+        });
+        t1.textContent = 'Flat Regime (variation within ±3 pp)';
+        const t2 = createSvgEl('text', {
+          x: 372, y: 263, 'font-size': '10', 'text-anchor': 'middle', fill: '#6B7280'
+        });
+        t2.textContent = 'Too few local links for clique lock-in or buffering to activate';
+        contoursG.appendChild(badge);
+        contoursG.appendChild(t1);
+        contoursG.appendChild(t2);
+      }
+
+      // Update dynamic text elements
+      const banner = document.getElementById('topo-top-banner');
+      const statBox = document.getElementById('topo-stat-box');
+      const statKicker = document.getElementById('topo-stat-kicker');
+      const statVal = document.getElementById('topo-stat-val');
+      const statSub = document.getElementById('topo-stat-sub');
+
+      if (regime === 'T3') {
+        banner.textContent = 'ACTIVE REGIME: High Relatedness Density (T3: ω ∈ (0.33, 1.00]) — Architecture Fully Active';
+        banner.setAttribute('fill', '#0F766E');
+        statBox.setAttribute('fill', '#F0FDFA');
+        statBox.setAttribute('stroke', '#99F6E4');
+        statKicker.setAttribute('fill', '#0F766E');
+        statVal.textContent = '~26 pp gap';
+        statSub.textContent = 'Same high ω tier (base exit = 35.0%)';
+        document.getElementById('badge-tl-stat').textContent = 'T3: +9 pp exit risk';
+        document.getElementById('badge-tr-stat').textContent = 'T3: −8 pp (mixed)';
+        document.getElementById('badge-bl-stat').textContent = 'Baseline (0 pp)';
+        document.getElementById('badge-br-stat').textContent = 'T3: −17 pp exit risk';
+      } else {
+        banner.textContent = 'ACTIVE REGIME: Low Relatedness Density (T1: ω ∈ [0.01, 0.21]) — Dormant / Flat Surface';
+        banner.setAttribute('fill', '#6B7280');
+        statBox.setAttribute('fill', '#F5F5F4');
+        statBox.setAttribute('stroke', '#D6D3D1');
+        statKicker.setAttribute('fill', '#6B7280');
+        statVal.textContent = '±3 pp (flat)';
+        statSub.textContent = 'Slopes largely muted in sparse T1';
+        document.getElementById('badge-tl-stat').textContent = 'T1: −1 pp (flat)';
+        document.getElementById('badge-tr-stat').textContent = 'T1: −2 pp (flat)';
+        document.getElementById('badge-bl-stat').textContent = 'T1: +1 pp (flat)';
+        document.getElementById('badge-br-stat').textContent = 'T1: 0 pp (flat)';
+      }
+    }
+
+    function setTopoRegime(regime) {
+      document.getElementById('topo-btn-t1').classList.toggle('active', regime === 'T1');
+      document.getElementById('topo-btn-t3').classList.toggle('active', regime === 'T3');
+      renderTopo(regime);
+    }
+
+    // =========================================================================
+    // HOOK 2: SHOCK-BUFFER SPLIT ANIMATION
+    // =========================================================================
+    let shockTimers = [];
+
+    function clearShockTimers() {
+      shockTimers.forEach(t => clearTimeout(t));
+      shockTimers = [];
+    }
+
+    function resetShock() {
+      clearShockTimers();
+      document.getElementById('shock-status-text').innerHTML =
+        '<span class="inline-block w-2 h-2 rounded-full bg-teal-600 mr-1.5"></span>Baseline state: Both focal technologies sit at identical relatedness density (&omega; = 0.45) with K = 4 supporters. Click <strong>Simulate Sector Shock</strong>.';
+
+      // Reset Track A
+      ['A-s1', 'A-s2', 'A-s3', 'A-s4'].forEach(id => {
+        const el = document.getElementById(id);
+        el.setAttribute('fill', '#F59E0B');
+        el.setAttribute('stroke', '#78350F');
+      });
+      document.getElementById('trackA-chords').setAttribute('stroke', '#D97706');
+      document.getElementById('trackA-chords').setAttribute('stroke-width', '3.2');
+      document.getElementById('trackA-spokes').setAttribute('stroke', '#94A3B8');
+      document.getElementById('trackA-spokes').setAttribute('stroke-dasharray', 'none');
+      document.getElementById('A-focal').setAttribute('fill', '#111827');
+      document.getElementById('A-focal').setAttribute('opacity', '1');
+      document.getElementById('A-crack').setAttribute('opacity', '0');
+      document.getElementById('trackA-pill-bg').setAttribute('fill', '#F3F4F6');
+      document.getElementById('trackA-pill-txt').setAttribute('fill', '#4B5563');
+      document.getElementById('trackA-pill-txt').textContent = 'Equilibrium';
+      document.getElementById('A-note-4').setAttribute('opacity', '0');
+      document.getElementById('A-note-5').setAttribute('opacity', '0');
+
+      // Reset Track B
+      document.getElementById('B-s1').setAttribute('fill', '#0F766E');
+      document.getElementById('B-spoke-1').setAttribute('stroke', '#0F766E');
+      document.getElementById('B-spoke-1').setAttribute('stroke-dasharray', 'none');
+      ['B-spoke-2', 'B-spoke-3', 'B-spoke-4'].forEach(id => {
+        document.getElementById(id).setAttribute('stroke-width', '2.4');
+      });
+      document.getElementById('B-contain-ring').setAttribute('opacity', '0');
+      ['B-shield-2', 'B-shield-3', 'B-shield-4'].forEach(id => {
+        const el = document.getElementById(id);
+        el.setAttribute('opacity', '0');
+        el.classList.remove('shield-active');
+      });
+      document.getElementById('trackB-pill-bg').setAttribute('fill', '#F3F4F6');
+      document.getElementById('trackB-pill-txt').setAttribute('fill', '#4B5563');
+      document.getElementById('trackB-pill-txt').textContent = 'Equilibrium';
+      document.getElementById('B-note-4').setAttribute('opacity', '0');
+      document.getElementById('B-note-5').setAttribute('opacity', '0');
+
+      // Reset Shock Rings
+      ['shock-ring-A', 'shock-ring-B'].forEach(id => {
+        const el = document.getElementById(id);
+        el.classList.remove('shock-ring-active');
+        el.setAttribute('opacity', '0');
+      });
+
+      // Reset Outcome Card highlight
+      document.getElementById('gap-badge').setAttribute('fill', '#FAFAF9');
+      document.getElementById('gap-badge').setAttribute('stroke', '#D6D3D1');
+    }
+
+    function simulateShock() {
+      resetShock();
+
+      // Phase 1: Shock hits Supporter S1 in BOTH tracks
+      shockTimers.push(setTimeout(() => {
+        document.getElementById('shock-status-text').innerHTML =
+          '<span class="inline-block w-2 h-2 rounded-full bg-red-600 mr-1.5"></span><strong>Phase 1:</strong> Exogenous sector shock hits Supporter S1 identically in both tracks.';
+
+        document.getElementById('A-s1').setAttribute('fill', '#DC2626');
+        document.getElementById('A-s1').setAttribute('stroke', '#7F1D1D');
+        document.getElementById('B-s1').setAttribute('fill', '#DC2626');
+        document.getElementById('B-spoke-1').setAttribute('stroke', '#DC2626');
+        document.getElementById('B-spoke-1').setAttribute('stroke-dasharray', '4 3');
+
+        const ringA = document.getElementById('shock-ring-A');
+        const ringB = document.getElementById('shock-ring-B');
+        void ringA.offsetWidth;
+        ringA.classList.add('shock-ring-active');
+        ringB.classList.add('shock-ring-active');
+      }, 60));
+
+      // Phase 2: Contagion along clique chords in Track A vs Containment in Track B
+      shockTimers.push(setTimeout(() => {
+        document.getElementById('shock-status-text').innerHTML =
+          '<span class="inline-block w-2 h-2 rounded-full bg-amber-600 mr-1.5"></span><strong>Phase 2:</strong> In Track A, shock cascades along inter-supporter chords. In Track B, zero chords stop contagion dead.';
+
+        document.getElementById('trackA-chords').setAttribute('stroke', '#DC2626');
+        document.getElementById('trackA-chords').setAttribute('stroke-width', '4.2');
+        document.getElementById('A-note-4').setAttribute('opacity', '1');
+
+        document.getElementById('B-contain-ring').setAttribute('opacity', '1');
+        document.getElementById('B-note-4').setAttribute('opacity', '1');
+      }, 650));
+
+      // Phase 3: Final divergence — Correlated Collapse vs Portfolio Buffering
+      shockTimers.push(setTimeout(() => {
+        document.getElementById('shock-status-text').innerHTML =
+          '<span class="inline-block w-2 h-2 rounded-full bg-teal-700 mr-1.5"></span><strong>Outcome:</strong> Redundant Clique suffers Correlated Collapse (44% exit); Multi-Anchor Bridge buffers the shock (18% exit) &mdash; a <strong>26 pp survival gap</strong> at identical &omega;.';
+
+        // Track A Collapse
+        ['A-s2', 'A-s3', 'A-s4'].forEach(id => {
+          document.getElementById(id).setAttribute('fill', '#DC2626');
+          document.getElementById(id).setAttribute('stroke', '#7F1D1D');
+        });
+        document.getElementById('trackA-spokes').setAttribute('stroke', '#FCA5A5');
+        document.getElementById('trackA-spokes').setAttribute('stroke-dasharray', '4 3');
+        document.getElementById('A-focal').setAttribute('fill', '#991B1B');
+        document.getElementById('A-focal').setAttribute('opacity', '0.55');
+        document.getElementById('A-crack').setAttribute('opacity', '1');
+        document.getElementById('trackA-pill-bg').setAttribute('fill', '#FEE2E2');
+        document.getElementById('trackA-pill-txt').setAttribute('fill', '#991B1B');
+        document.getElementById('trackA-pill-txt').textContent = 'Correlated Collapse';
+        document.getElementById('A-note-5').setAttribute('opacity', '1');
+
+        // Track B Buffering
+        ['B-spoke-2', 'B-spoke-3', 'B-spoke-4'].forEach(id => {
+          document.getElementById(id).setAttribute('stroke-width', '3.6');
+        });
+        ['B-shield-2', 'B-shield-3', 'B-shield-4'].forEach(id => {
+          const el = document.getElementById(id);
+          el.setAttribute('opacity', '0.85');
+          el.classList.add('shield-active');
+        });
+        document.getElementById('trackB-pill-bg').setAttribute('fill', '#CCFBF1');
+        document.getElementById('trackB-pill-txt').setAttribute('fill', '#0F766E');
+        document.getElementById('trackB-pill-txt').textContent = 'Portfolio Buffering';
+        document.getElementById('B-note-5').setAttribute('opacity', '1');
+
+        // Highlight Outcome Gap Badge
+        document.getElementById('gap-badge').setAttribute('fill', '#F0FDFA');
+        document.getElementById('gap-badge').setAttribute('stroke', '#14B8A6');
+      }, 1300));
+    }
+
+    // =========================================================================
+    // HOOK 3: KEEPING VS. GAINING (ASYMMETRY WING)
+    // =========================================================================
+    function renderWing(mode) {
+      const gridG = document.getElementById('wing-grid');
+      const contentG = document.getElementById('wing-content');
+      gridG.innerHTML = '';
+      contentG.innerHTML = '';
+
+      const leftZero = 404;   // grows leftward to x = 44 (max span 360px)
+      const rightZero = 536;  // grows rightward to x = 896 (max span 360px)
+      const spanPx = 330;
+
+      if (mode === 'pooled') {
+        const maxVal = 320; // % of outcome base rate
+        const ticks = [0, 100, 200, 300];
+        const scale = v => (v / maxVal) * spanPx;
+
+        ticks.forEach(tk => {
+          const dx = scale(tk);
+          // Left tick
+          if (tk > 0) {
+            gridG.appendChild(createSvgEl('line', {
+              x1: leftZero - dx, y1: 64, x2: leftZero - dx, y2: 374,
+              stroke: '#F59E0B', 'stroke-opacity': '0.18', 'stroke-dasharray': '3 3'
+            }));
+            gridG.appendChild(createSvgEl('line', {
+              x1: rightZero + dx, y1: 64, x2: rightZero + dx, y2: 374,
+              stroke: '#0F766E', 'stroke-opacity': '0.18', 'stroke-dasharray': '3 3'
+            }));
+          }
+          const tL = createSvgEl('text', {
+            x: leftZero - dx, y: 390, 'font-size': '10', 'text-anchor': 'middle', class: 'font-mono-stat', fill: '#92400E'
+          });
+          tL.textContent = `+${tk}%`;
+          const tR = createSvgEl('text', {
+            x: rightZero + dx, y: 390, 'font-size': '10', 'text-anchor': 'middle', class: 'font-mono-stat', fill: '#115E59'
+          });
+          tR.textContent = `+${tk}%`;
+          gridG.appendChild(tL);
+          gridG.appendChild(tR);
+        });
+
+        // Row 1: Spread (+1 SD) — Left: +45% [6, 84], Right: +215% [125, 305]
+        const y1 = 165;
+        const wL1 = scale(45), ciL1_lo = scale(6), ciL1_hi = scale(84);
+        const wR1 = scale(215), ciR1_lo = scale(125), ciR1_hi = scale(305);
+
+        // Left Bar (Entry)
+        contentG.appendChild(createSvgEl('rect', {
+          x: leftZero - wL1, y: y1 - 18, width: wL1, height: 36, rx: 5, fill: '#D97706', opacity: '0.88'
+        }));
+        // Left CI Whisker
+        contentG.appendChild(createSvgEl('line', {
+          x1: leftZero - ciL1_lo, y1: y1, x2: leftZero - ciL1_hi, y2: y1, stroke: '#78350F', 'stroke-width': '2.2'
+        }));
+        contentG.appendChild(createSvgEl('circle', { cx: leftZero - wL1, cy: y1, r: 4, fill: '#78350F' }));
+        const lblL1 = createSvgEl('text', {
+          x: leftZero - ciL1_hi - 8, y: y1 + 4, 'font-size': '12', 'font-weight': '700', 'text-anchor': 'end', class: 'font-mono-stat', fill: '#B45309'
+        });
+        lblL1.textContent = '+45%';
+        contentG.appendChild(lblL1);
+
+        // Right Bar (Survival)
+        contentG.appendChild(createSvgEl('rect', {
+          x: rightZero, y: y1 - 18, width: wR1, height: 36, rx: 5, fill: '#0F766E', opacity: '0.9'
+        }));
+        // Right CI Whisker
+        contentG.appendChild(createSvgEl('line', {
+          x1: rightZero + ciR1_lo, y1: y1, x2: rightZero + ciR1_hi, y2: y1, stroke: '#134E4A', 'stroke-width': '2.2'
+        }));
+        contentG.appendChild(createSvgEl('circle', { cx: rightZero + wR1, cy: y1, r: 4, fill: '#134E4A' }));
+        const lblR1 = createSvgEl('text', {
+          x: rightZero + wR1 - 10, y: y1 + 4, 'font-size': '12', 'font-weight': '700', 'text-anchor': 'end', class: 'font-mono-stat', fill: '#FFFFFF'
+        });
+        lblR1.textContent = '+215%';
+        contentG.appendChild(lblR1);
+
+        // Prominent Asymmetry Contrast Bridge Badge above Row 1
+        contentG.appendChild(createSvgEl('path', {
+          d: `M ${leftZero - wL1} ${y1 - 24} L ${leftZero - wL1} 104 L ${rightZero + wR1} 104 L ${rightZero + wR1} ${y1 - 24}`,
+          fill: 'none', stroke: '#111827', 'stroke-width': '1.2', 'stroke-dasharray': '3 3'
+        }));
+        contentG.appendChild(createSvgEl('rect', {
+          x: 295, y: 84, width: 390, height: 32, rx: 16, fill: '#111827'
+        }));
+        const bridgeTxt = createSvgEl('text', {
+          x: 490, y: 104, 'font-size': '11', 'font-weight': '700', 'text-anchor': 'middle', class: 'font-mono-stat', fill: '#FFFFFF'
+        });
+        bridgeTxt.textContent = 'θ_S ≈ +170% (4.8× stronger)  |  Wald χ²(2) = 12.67, p = 0.002';
+        contentG.appendChild(bridgeTxt);
+
+        // Row 2: Cohesion (+1 SD, pooled) — ~0% on both sides
+        const y2 = 293;
+        contentG.appendChild(createSvgEl('line', {
+          x1: leftZero - scale(8), y1: y2, x2: leftZero + 4, y2: y2, stroke: '#92400E', 'stroke-width': '2'
+        }));
+        contentG.appendChild(createSvgEl('circle', { cx: leftZero - 2, cy: y2, r: 4.5, fill: '#D97706' }));
+        const lblL2 = createSvgEl('text', {
+          x: leftZero - 20, y: y2 + 4, 'font-size': '11.5', 'font-weight': '600', 'text-anchor': 'end', class: 'font-mono-stat', fill: '#92400E'
+        });
+        lblL2.textContent = '~0% (n.s.)';
+        contentG.appendChild(lblL2);
+
+        contentG.appendChild(createSvgEl('line', {
+          x1: rightZero - 12, y1: y2, x2: rightZero + scale(22), y2: y2, stroke: '#115E59', 'stroke-width': '2'
+        }));
+        contentG.appendChild(createSvgEl('circle', { cx: rightZero + 2, cy: y2, r: 4.5, fill: '#0F766E' }));
+        const lblR2 = createSvgEl('text', {
+          x: rightZero + scale(22) + 10, y: y2 + 4, 'font-size': '11.5', 'font-weight': '600', 'text-anchor': 'start', class: 'font-mono-stat', fill: '#115E59'
+        });
+        lblR2.textContent = '~0% (pooled)';
+        contentG.appendChild(lblR2);
+
+        // Update labels & callout
+        document.getElementById('wing-right-sub').textContent = 'Shock Buffering (avoiding collapse: −lose / base rate)';
+        document.getElementById('wing-row1-unit').textContent = '(+1 SD)';
+        document.getElementById('wing-row2-unit').textContent = '(+1 SD, pooled)';
+        document.getElementById('wing-callout-title').textContent = 'Pooled H2 Verdict: Spread acts 4.8× more strongly on collapse avoidance than on new entry (Wald χ²(2) = 12.67, p = 0.002).';
+        document.getElementById('wing-callout-body').textContent = 'Note on Cohesion: The near-zero pooled H2 bar masks density heterogeneity — toggle "High-Density T3 Focus" to see Cohesion activate at +9 pp exit risk.';
+
+      } else {
+        // HIGH-DENSITY T3 FOCUS (Percentage-point shifts in P(enter) vs P(stay/avoid exit))
+        const maxVal = 20; // pp scale
+        const ticks = [0, 5, 10, 15, 20];
+        const scale = v => (v / maxVal) * spanPx;
+
+        ticks.forEach(tk => {
+          const dx = scale(tk);
+          if (tk > 0) {
+            gridG.appendChild(createSvgEl('line', {
+              x1: leftZero - dx, y1: 64, x2: leftZero - dx, y2: 374,
+              stroke: '#F59E0B', 'stroke-opacity': '0.18', 'stroke-dasharray': '3 3'
+            }));
+            gridG.appendChild(createSvgEl('line', {
+              x1: rightZero + dx, y1: 64, x2: rightZero + dx, y2: 374,
+              stroke: '#0F766E', 'stroke-opacity': '0.18', 'stroke-dasharray': '3 3'
+            }));
+          }
+          const tL = createSvgEl('text', {
+            x: leftZero - dx, y: 390, 'font-size': '10', 'text-anchor': 'middle', class: 'font-mono-stat', fill: '#92400E'
+          });
+          tL.textContent = tk === 0 ? '0 pp' : `+${tk} pp`;
+          const tR = createSvgEl('text', {
+            x: rightZero + dx, y: 390, 'font-size': '10', 'text-anchor': 'middle', class: 'font-mono-stat', fill: '#115E59'
+          });
+          tR.textContent = tk === 0 ? '0 pp' : `±${tk} pp`;
+          gridG.appendChild(tL);
+          gridG.appendChild(tR);
+        });
+
+        // Row 1: Spread (Q1 -> Q5 in T3) — Entry: +0.6 pp, Survival gain (lower exit): +17 pp
+        const y1 = 165;
+        const wL1 = scale(0.6);
+        const wR1 = scale(17);
+
+        contentG.appendChild(createSvgEl('rect', {
+          x: leftZero - Math.max(wL1, 10), y: y1 - 18, width: Math.max(wL1, 10), height: 36, rx: 4, fill: '#D97706', opacity: '0.88'
+        }));
+        const lblL1 = createSvgEl('text', {
+          x: leftZero - 20, y: y1 + 4, 'font-size': '11.5', 'font-weight': '700', 'text-anchor': 'end', class: 'font-mono-stat', fill: '#B45309'
+        });
+        lblL1.textContent = '+0.6 pp (modest)';
+        contentG.appendChild(lblL1);
+
+        contentG.appendChild(createSvgEl('rect', {
+          x: rightZero, y: y1 - 18, width: wR1, height: 36, rx: 5, fill: '#0F766E', opacity: '0.92'
+        }));
+        const lblR1 = createSvgEl('text', {
+          x: rightZero + wR1 - 10, y: y1 + 4, 'font-size': '12', 'font-weight': '700', 'text-anchor': 'end', class: 'font-mono-stat', fill: '#FFFFFF'
+        });
+        lblR1.textContent = '−17 pp exit risk (protective)';
+        contentG.appendChild(lblR1);
+
+        // Row 2: Cohesion (Q1 -> Q5 in T3) — Entry: ~0 pp, Survival: +9 pp HIGHER exit risk (red/terracotta penalty!)
+        const y2 = 293;
+        const wR2 = scale(9);
+
+        contentG.appendChild(createSvgEl('circle', { cx: leftZero - 2, cy: y2, r: 4.5, fill: '#D97706' }));
+        const lblL2 = createSvgEl('text', {
+          x: leftZero - 16, y: y2 + 4, 'font-size': '11.5', 'font-weight': '600', 'text-anchor': 'end', class: 'font-mono-stat', fill: '#92400E'
+        });
+        lblL2.textContent = '0.0 pp (neutral)';
+        contentG.appendChild(lblL2);
+
+        contentG.appendChild(createSvgEl('rect', {
+          x: rightZero, y: y2 - 18, width: wR2, height: 36, rx: 5, fill: '#DC2626', opacity: '0.88'
+        }));
+        const lblR2 = createSvgEl('text', {
+          x: rightZero + wR2 + 10, y: y2 + 4, 'font-size': '11.5', 'font-weight': '700', 'text-anchor': 'start', class: 'font-mono-stat', fill: '#991B1B'
+        });
+        lblR2.textContent = '+9 pp HIGHER exit (lock-in)';
+        contentG.appendChild(lblR2);
+
+        // Top badge for T3 mode
+        contentG.appendChild(createSvgEl('rect', {
+          x: 270, y: 84, width: 440, height: 32, rx: 16, fill: '#0F766E'
+        }));
+        const bridgeTxt = createSvgEl('text', {
+          x: 490, y: 104, 'font-size': '11', 'font-weight': '700', 'text-anchor': 'middle', fill: '#FFFFFF'
+        });
+        bridgeTxt.textContent = 'High Density (T3): Sustaining capabilities faces clique lock-in absent at entry';
+        contentG.appendChild(bridgeTxt);
+
+        // Update labels & callout
+        document.getElementById('wing-right-sub').textContent = 'High-Density T3: ΔP(exit) from Q1 to Q5 (percentage points)';
+        document.getElementById('wing-row1-unit').textContent = '(T3: Q1→Q5)';
+        document.getElementById('wing-row2-unit').textContent = '(T3: Q1→Q5)';
+        document.getElementById('wing-callout-title').textContent = 'Q1 + Q2 Synthesis at High Density (T3): Broad Spread shields incumbents (−17 pp), while tight Cohesion penalizes them (+9 pp).';
+        document.getElementById('wing-callout-body').textContent = 'For new entry (left wing), absolute LPM shifts are tiny (+0.6 pp / 0.0 pp). Architecture is overwhelmingly a survival and resilience mechanism in mature ecosystems.';
+      }
+    }
+
+    function setWingMode(mode) {
+      document.getElementById('wing-btn-pooled').classList.toggle('active', mode === 'pooled');
+      document.getElementById('wing-btn-t3').classList.toggle('active', mode === 't3');
+      renderWing(mode);
+    }
+
+    // =========================================================================
+    // INITIALIZE ON LOAD
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      renderTopo('T3');
+      renderWing('pooled');
+    });
+  </script>
+</body>
+</html>

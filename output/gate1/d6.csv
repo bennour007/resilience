@@ -1,0 +1,13 @@
+part,step,n,rows_before,rows_after
+cleaning,drop_region_pattern,226196,11057026,10830830
+cleaning,keep_prefixes,5849799,10830830,4981031
+cleaning,distinct,0,4981031,4981031
+cleaning,lag_trim,65351,4981031,4915680
+cleaning,incomplete_windows,297217,4915680,4618463
+panel,last_window,156870,NA,NA
+panel,first_window,113896,NA,NA
+panel,region_missing_prev,64451,NA,NA
+panel,missing_next,22043,NA,NA
+panel,not_risk_set,397653,NA,NA
+panel,no_strong_neighbours,325550,NA,NA
+panel,eligible,957562,NA,NA

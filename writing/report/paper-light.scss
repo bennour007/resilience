@@ -1,0 +1,42 @@
+/*-- scss:defaults --*/
+$font-family-sans-serif: "Adwaita Sans", "Inter", "Noto Sans", system-ui, -apple-system, sans-serif;
+$font-family-serif: "Noto Serif", Georgia, "Times New Roman", serif;
+$font-family-monospace: "JetBrainsMono Nerd Font", "Fira Code", monospace;
+$body-bg: #FAFAF9;
+$body-color: #1C1917;
+$link-color: #0F766E;
+$headings-color: #111827;
+
+/*-- scss:rules --*/
+body {
+  font-family: $font-family-serif;
+  font-size: 1.02rem;
+  line-height: 1.65;
+}
+h1, h2, h3, .title {
+  font-family: $font-family-sans-serif;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.subtitle {
+  font-family: $font-family-sans-serif;
+  color: #57534E;
+}
+main {
+  max-width: 48rem;
+}
+table {
+  font-family: $font-family-sans-serif;
+  font-size: 0.85rem;
+}
+figcaption, .figure-caption, caption {
+  font-family: $font-family-sans-serif;
+  font-size: 0.84rem;
+  color: #57534E;
+}
+.cell-output-display img {
+  border-radius: 8px;
+  border: 1px solid #E7E5E4;
+  background-color: #FFFFFF;
+  padding: 6px;
+}
