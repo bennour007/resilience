@@ -6,110 +6,176 @@ editor_options:
   chunk_output_type: console
 ---
 
-```{r}
-# pipeline parameters (window anchor and length)
-pacman::p_load(tidyverse, gt,  scales, patchwork, knitr)
-source(here::here("R", "config.R"))
-params <- make_params()
-store <- here::here("_targets")
 
-panel <- targets::tar_read(panel, store = store)
-risk_present <- targets::tar_read(risk_present, store = store)
-risk_absent <- targets::tar_read(risk_absent, store = store)
-gate1 <- targets::tar_read(gate1, store = store)
+## Introduction 
 
+In the literature of Economic Geograpgy, there's a consensus around the contribution of Relatedness and Economic Complexity. 
+Where relatedness is considered the channel that operationilise path dependency, and complexity is the channel is explains what that path dependency means. 
+The empirical findings supporting these claims seem to be robust, for an region to specialise into an activity (a technology class in our case) it needs to 
+produce more than the global average(expected). It's transition from not specialised to specialised is robustly associated with how many of the related capacity 
+to a given technology the region is already specialised at, or specialising towards. 
+The robustness of these results also holds against differences between regions. Complex regions are diversified enough that their relatedness is less predictive 
+of entry than less complex regions where this signal is strongest. 
 
-# derived measures used throughout
-add_derived <- function(d) {
-  d |>
-    mutate(
-      log_k = if_else(K > 0, log(K), NA_real_),
-      evenness = if_else(K >= 2, spread - log(K), NA_real_)
-    )
-}
-panel <- add_derived(panel)
-risk_present <- add_derived(risk_present)
-risk_absent <- add_derived(risk_absent)
-```
+Many studies in the literature investigate this further, not only by looking at how the relatenedd and conplexity are associated with specialisation entry or exits,
+but go further in to quantifying the nature of these exits and entries. For instance, and exit may not necessairly be an industrial downgrading, similarly,
+an entry may not also be an industrial upgrading. Since all these notions are relative, their observed outcome is also relative, which means it can be simply 
+part of the creative destruction process, where a region quits redundant specialisation which is not a downgrade, or in the other case, enter a redundant one, 
+which is not an upgrade either. 
 
+As the literature grows, and the REC becomes the dominant stream of economic geography. More progress has been made explaining the mechanisms of the associations 
+we discussed. The consensus seems to converge on three channels, networks, institutions, and space. 
+Space's role in this question has been declining as the world getting mroe and mroe connected, especially for codified knowledge. It remains however 
+an important channel especially for trade and exports data, less so with patents technologies and research. 
+Institutions are especially hard to investigate. Data is scarce, and at best non-relialbe. Some trials, among others has been made developing composite indicators
+and other related methodologies to quantify institutional roles as part of an ecosystem. These however, are self contained artifacts and cannot be used in a typical 
+regression analysis since they are by structure composed of most controls we may want to use. 
+They can only be useful as a dictionary for a game-theory-like or an agent-based model simulations. 
+This leaves us with networks as the only relialble empirical part we can investigate further. This has been done, in many studies that investigated
+how different network patterns do in fact explain entries and/or exits. 
+Some of these papers use different techniques to measure network resilience, to measure the resilience of regional technological specialisations.
+Resilience mainly denotes how resistent a regional network is to a collapse of a capability, resistent as in terms of employement.
+A resilient region, would be able to relatively contain shocks to its economy by absorping unemployment due to that shock. 
+These results and advancements are a tremendous helpful tool for industrial planning and for vocational planning. However they remain limited, 
+to a few countries with open data on employment, or to a few teamd who has been working on collecting this data for years. 
+Beside the coverage, these studies leave open a very important question: What if the scope of resilience is not employment absorption. 
+What if regional resilience depends on the survival of a technological specialisation? How does the regional technological network structure tell us about that? 
+To my knowledge, no paper has addressed this idea before. Albeit it might seem trivial to some at first glance. But as I will show 
+progressively in this paper, it's not. 
+The trivia here, is that we already know that relatedness predict entry and exits, and that it matters less as complexity of region rises. 
+What we don't know is why? Relatedness quantifies one simple idea, for a given technology that has different technological requirements, 
+how many of those requirement does the region hold. It says nothing on how these requirements are connected to the target technology or between themselves. 
+Our claim here, is that structure matters, and our objective in this study is to show that, that local/regional technological structure predicts the survival 
+of a technological specialisation. Essentially we're moving from only asking how much or how many related technologies a region has, 
+to asking how well are these technologies related. 
 
-## Abstract
-
-## Introduction
-
-In the REC literature there's a common consesus that diversity seems to be a robust predictor of future entry to new activities. 
-This consensus mirrors the idea of path dependency, what an economy can do now determines what it can do tomorrow. 
-The results in the literature are operationalised by the measures of proximity and are mainly focused on two aspects here. 
-First, on future specialisation entries. Second, on what economic and activity factors predict those entries the most. 
-The focus on future specialisation entry is warranted and is now well understood in trade products, patent data, and research topics at different level of geographic granularities. 
-However, what is yet to be relatively settled is the other side of the story. 
-We don't yet have a consensus on what makes an activity survive in an economy, at least not in the context of patents technologies in european territories. 
-This side of the specialisation sroty is more relevant than ever especially for europe given the growing global changes and the decades of deindustrialisation. 
-In this study we aim to shed light on what factors in terms of the technological fabric of a region predicts likelihood of survivng specialisation exits. 
-
-The importance of this question relies on few conceptual ideas, starting from what proximity really measures, to what really matters for a specialisation. 
-Proximity measure the overlap between the needed capabilities and the existent one for a given specialisation. 
-It's a robust predictor of entry to new activities but obsecures mechanisms that actually make an entry possible. 
-We can reduce these mechanisms into two main channels, the first is the absorptive capacity, and the second is scaling capacity. 
-For instance, even if a given activity can be satisfied with the exitent capabilities an economy has, the specialisation is not free. 
-Specialisation requires the economy to be capable to translate that new capability into actual usable input. 
-That means that the knowledge fabric of the economy must have enough momentum to capitalise on the proximity and absorb it into the current activites. 
-And that momentum is exactly the scaling part that's also obscured by proximity measures. 
-Our claim here, is that proximity alone is not sufficient for an economy to diversify into a new specialisation reliably. Simply because as is shown in the literature, entries are rarely consistent over time. Most regions enter and exit the same specialisation frequently. The absorptive capacity of a region capture part of that fluctuation, but the other part lies into the scale of that absorption capacity. 
-Essentially scale and aborption should determine the survival of a new specialisation.  
-
-
-We adopt and adapt two ideas that fits our purpose. 
-First, we decompose the specialisation patterns of regions, not into entry or exits, but into 4 distinct stages. 
-At any time, a technology can be present, absent, in an intermediate stage in between or in an indefined stage. 
-The idea is then, from these 4 stages we can derive plausible transition senarios that not only include exits and entries, but also marginal exits and entries, as well as loss. We define all these transition stages in section #. 
-Second, we focus on quantifying the structure of present technologies in a region that constitute the supporting network of a target technology. 
-The idea here, is to understand how the stregth of these links(how much), and their spread(how many), for the supporting technologies in a region relative to a target technology predict the different defined specialisation stage transitions.   
+Another note here that drives some part of the novelty in this work. That is the way we classify a transition from entries to exits. 
+In fact, I've been trying to do this study for a long while but the wall was simply that exits and entries in technology space at a regional level 
+is very noisy. And this probably why we haven't seen, to the best of my knowledge any papers on survival. It took a different approch in (cite arrows paper)
+to make this all fit in. Once we define the specialisation stages more granualry, we get more granular transition cpmbinations and risk sets, and it solves the problem. 
+At least in terms of execution. As we will discuss in section discussion, our approach warrants a careful interpretation untill the idea matures in future iterations. 
 
 
 
-## Literature Review
-
-## Data and methods 
-
-To put our claims to test and answer the questions we started this study with in the introduction, we will rely on data from the European Patents Office. 
-We build our main panel by assinging fractional count to each european region in each technology(summarised at the fourth digit of IPC classes) it contributed to with a patent. 
-Then we use those regional counts in each year to construct the specialisation matrix, the presence matrix, and the technology space holding each focal region out of the measurement in each iteration. 
 
 
-The idea here is to hold relatedness density fixed and investigate the structure around the measurement. 
-For instance, with the same density, a region can have many weak links to a target technology, or few strong links to the same target. 
-Similarly, at the same denisty, a the related technologies present in a region can have different arrangements around a target technology. 
-For instance, for the same target technology at the same density and number of related technologies, those related technologies can be tightly related together in the region, or scattered in different cliques. 
-Our aim here, is to understand whether these decompositions of density predict specialisation survival holding density fixed.
-
-In the following, we elaborate in more detail on the consutruction and design of our experiement, we do not claim causality. 
 
 
-### Data 
+## Literature
 
-Our main panel is a joined table that describes the shares of each NUTS2 region in each patent and in each technology at the fourth IPC digit. 
-Those fractional shares are then used to construct the RTA matrix, the region's specialisation in each technology for each observed time window (three years). 
-We then binarise the RTA matricies into four stages of specialisation deriving the presence matrix.
-we follow (cite) approach, where we consider different specialisation stages based on the RTA values: specifically
+
+## Data and methods
+
+
+For this study, I use the same REGPAT dataset on patents data often studied in the literature. 
+The focus here is limited to Europen regions at the NUTS2 level. 
+There are two main constructs from this data that are used throughout this study, I will first clarify the data structure. 
+First the data is identified by patent. 
+Each patent is produced by different parties (inventors or firms) that are residing in different geographies in the world. 
+Additionally each patent contains different IPC classification. 
+These IPC codes can span up to 8 or 9 digits, meaning there are around 10 thousand IPC codes. 
+These codes denote the technologies produced in each patent and each patent can involve different technologies. 
+To simplify, we follow the literature in limiting these technologies to the 4th digit. So a total of 667 technology is kept. 
+Then, we compute for each patent and each technology in that patent the share of each applicant geography.  
+These computations are stratify the data over each year denoted by the application date. 
+With that the main data in use is a table that denote for each year, the fractional count a region produced in each technology. 
+As we mentioned in the introduction, at this level of granularity entires and exits are quite noisy. 
+Therefore we implement two fixes, one is procedural and already established in the literature, by aggregating the observed years 
+into 3 years time window. 
+The other is methodological by tightening the definition of different states of specialisation a region can have following (cite). 
+(cite) argues that because entries and exits are noisy, they instead focus on presense and absence of a specialisation. 
+Their idea is to quantify the persistence of the specialisation over time while allowing room for fluctuation above a certain ceiling
+that otherwise would categorise a specialisation as an exit. 
+We adopt this approach and we adapted it such that the persistence of the specialisation is not time-dependent, but count-dependent. 
+
+
+### Constructs and measures
+
+
+**Fractional counts**
+
+Patents are assigned to windows of three priority years, $t = 0, 1, \dots, T$. Let $\mathcal{P}_t$ be the set of patents in window $t$. 
+Each patent $p$ lists a set of regions $\mathcal{R}_p$ (the NUTS2 regions of its inventors) and a set of technologies $\mathcal{I}_p$ (its IPC subclasses). 
+A patent with several regions or several technologies is split evenly across them, so that every patent counts once in total:
+
+$$
+w_p = \frac{1}{|\mathcal{R}_p|\,|\mathcal{I}_p|}, \qquad \sum_{r \in \mathcal{R}_p}\sum_{i \in \mathcal{I}_p} w_p = 1 .
+$$
+
+Region $r$'s count in technology $i$ during window $t$ is the sum of the weights of the patents it shares in:
+
+$$
+n_{rit} = \sum_{p \in \mathcal{P}_t} w_p \, \mathbb{1}[r \in \mathcal{R}_p] \, \mathbb{1}[i \in \mathcal{I}_p].
+$$
+
+Summing these counts gives the totals used below: a region's total $N_{rt} = \sum_i n_{rit}$, a technology's total across Europe $N_{it} = \sum_r n_{rit}$, and the grand total $N_t = \sum_r \sum_i n_{rit}$. Because each patent sums to one, $N_t$ equals the number of patents in the window.
+
+
+
+**Revealed Technological Advantage**
+
+To decide whether region $r$ is specialised in technology $i$, we compare the share of $i$ in the region's patenting with the share of $i$ across all European regions:
+
+$$
+\mathrm{RTA}_{rit} = \frac{n_{rit} / N_{rt}}{N_{it} / N_t}.
+$$
+
+A value above one means the technology is over-represented in the region relative to Europe. 
+Most studies build the technology space and regional densities from the binary version, $M_{rit} = \mathbb{1}[\mathrm{RCA}_{rit} > 1]$.
+
+
+
+
+**Specialisation states**
+
+A binary cut at one treats small movements around the threshold as entries and exits. O'Clery, Yıldırım & Hausmann (2021) address this with two thresholds. 
+
+They call a cell absent when $\mathrm{RCA} < 0.1$, present when $\mathrm{RCA} > 1$, and undefined in between. 
+They then collapse each yearly sequence, so a spell of presences interrupted by undefined years counts as one presence, and an appearance is any absence followed later by a presence.
+
+We keep their two thresholds but differ in two ways. 
+
+First, years are pooled into three-year windows, which already removes most year-to-year noise, 
+so we compare consecutive windows directly instead of collapsing sequences. 
+Second, an RCA above one can rest on a fraction of a single patent in a small region. 
+We therefore add a floor on the count itself, set relative to each technology: 
+the first decile of the counts of all specialised cells in that technology, pooled over all windows,
+
+$$
+\underline{n}_i = Q_{0.10}\big\{\, n_{rit} : \mathrm{RCA}_{rit} > 1 \,\big\}.
+$$
+
+Because there is one floor per technology for the whole panel, no transition can be caused by the floor itself moving between windows. 
+By construction, about one in ten specialised cells falls below it.
+
+Table 1? 
+shows thes descriptive the distribution of (variables) the faractional counts and RCA (binarised denoting specialisation)
+(groups: variables,  columns the descreptives. gt with a nice title.)
+Figure 1? shows why the cieling is needed! show our approach against the arrow paper. this is important because maybe we don't even need that. 
+
+
+With $\tau_0 = 0.1$ and $\tau_1 = 1$, each cell takes one of four states:
 
 $$
 s_{rit} =
 \begin{cases}
-\text{present}      & \text{if } \mathrm{RCA} > 1,\ n \ge 3 \\
-\text{undefined}    & \text{if } \mathrm{RCA} > 1,\ n < 3 \\
-\text{intermediate} & \text{if } 0.1 \le \mathrm{RCA} \le 1 \\
-\text{absent}       & \text{if } \mathrm{RCA} < 0.1
+\text{present} & \text{if } \mathrm{RCA}_{rit} > \tau_1 \text{ and } n_{rit} \ge \underline{n}_i,\\[2pt]
+\text{undefined} & \text{if } \mathrm{RCA}_{rit} > \tau_1 \text{ and } n_{rit} < \underline{n}_i,\\[2pt]
+\text{intermediate} & \text{if } \tau_0 \le \mathrm{RCA}_{rit} \le \tau_1,\\[2pt]
+\text{absent} & \text{if } \mathrm{RCA}_{rit} < \tau_0 .
 \end{cases}
 $$
-The fractional floor here seperates noisy specialisations patterns from observed present ones. 
-since the RTA is a relative measure, for rare technologies even few fractional patents counts can show a region as specialised. 
 
+Only present cells count as specialisations, $M_{rit} = \mathbb{1}[s_{rit} = \text{present}]$. 
 
+The *intermediate* band is what O'Clery et al. call *undefined*. We use *undefined* for over-representation that rests on too few patents to count.
 
 
 
 
 ## Results
 
-## Discussion and Conclusion 
+
+## Discussion and Conclusion
+
+
