@@ -202,3 +202,62 @@ here before any brief relies on it. Decisions that change the design also requir
 **Pre-Committed Interpretation Rule:**
 1. **Support for density-dependent crowding:** `coh_z:omega_z > 0` (p < 0.05) with a positive coherence slope at `+1` SD of density. If the `-1` SD slope is flat rather than negative, drop the symmetrical "huddle vs. monoculture" framing and report a crowding-threshold interpretation (coherence is benign at low/moderate density and raises exit risk only in dense neighborhoods).
 2. **No support (null):** If `coh_z:omega_z` is statistically indistinguishable from zero (95% CI includes 0) or negative, conclude that the Section 7 grid-corner pattern does not generalize as a continuous density interaction, retain only the established 50-bin `Spread` sign flip as the v1 structural finding, and report this null transparently as a labeled follow-up.
+
+## Plan v3 — 2026-12-10 (branch `plan-v3`)
+
+Evidence for every entry is rebuilt by the pipeline (targets `j_*`, `R/justify.R`) and shown in
+`writing/method_note.qmd`. Code changes carry `# [Claude] plan v3` comments.
+
+## D-28 — 2026-12-10
+- Question: plan §5.4 prunes links below the top quartile of strength because weak links are chance co-specialisation; is that true, and is a strength cut the right tool?
+- Decision: keep a link when its overlap is unlikely under independence (hypergeometric, p < 0.05, tested per region on the leave-one-out counts, D-35: `link_rule = "significance"`, `p_link = 0.05`). The quartile rule and the unpruned space are checks (`j_links`, `j_rules`).
+- Affects: plan §5.4, §6; R/config.R, R/space.R, R/structure.R.
+- Version: plan v3.
+
+## D-29 — 2026-12-10
+- Question: `omega_tail` only checked the quartile cut.
+- Decision: removed from C8, the panel, Gate 1 D5 and the fixtures.
+- Affects: plan §6.1, §8.1 D5; R/structure.R, R/panel.R, R/gate1.R, R/fixtures.R.
+- Version: plan v3.
+
+## D-30 — 2026-12-10
+- Question: Spread ≈ log K (r ≈ 1) under every link rule; what does Spread measure?
+- Decision: keep Spread, read as variety (Rényi-2 entropy, log effective number of supporters). Identity Spread = log K − log(1 + CV²) reported with its variance split (`j_spread`). Contract check 0 ≤ Spread ≤ log K added.
+- Affects: plan §6.3; R/structure.R, R/justify.R.
+- Version: plan v3.
+
+## D-31 — 2026-12-10
+- Question: the Spread coefficient drifts with the number of density bins.
+- Decision: density is a standardised regressor (`omega_z`) with interactions `spread_x_omega`, `coh_x_omega` in columns 5-6; bins kept as robustness column 7 (replacing the unpruned-density column). H2 and Figure 1 hold density by the linear term. Reason: omega = K × mean strength / D, so finer bins redefine Spread's comparison as "more but weaker supporters"; no bin count is correct. Linearity checked against a quadratic (`j_density`). This choice followed the observed drift of the Spread coefficient with the number of bins; it is not pre-specified. It supersedes the 2026-12-07 pre-run lock (50 bins); that lock's cohesion × density test is now γ_C in column 5, centred on the column-5 sample (D-35).
+- Affects: plan §7.4, §9.1-9.6; R/samples.R, R/models.R, R/justify.R.
+- Version: plan v3.
+
+## D-32 — 2026-12-10
+- Question: count floor n ≥ 3 had a reason but no evidence.
+- Decision: keep n ≥ 3; evidence: share of present cells with RCA > 1 at t+1 by floor (`j_floor`), floors 0, 1, 2, 3 and 5 shown.
+- Affects: plan §4.4; R/justify.R.
+- Version: plan v3.
+
+## D-33 — 2026-12-10
+- Question: Figure 1 plotted quintile 1 as the reference in each tercile, but the model had no tercile intercepts; the ratios (plan §9.5) had no standard error.
+- Decision: tercile intercepts added to Figure 1's fixed effects; ratios removed.
+- Affects: plan §9.5, §9.6; R/models.R, R/report.R, _targets.R.
+- Version: plan v3.
+
+## D-34 — 2026-12-10
+- Question: how do justifications stay true to the results?
+- Decision: target `j_checks` fails the pipeline unless the floor sweep counts the pipeline's present cells, the rule comparison reproduces `structure` under the main rule, the density sweep at n_bins reproduces Table 1 column 7, and the Spread decomposition uses the rows of column 3 (as amended by D-35). Fixtures add the hand-computed significance mask and three identities between link rules.
+- Affects: _targets.R, R/justify.R, scripts/check_fixtures.R.
+- Version: plan v3.
+
+## D-35 — 2026-12-10
+- Question: independent review of plan v3 (findings 1-9).
+- Decision: (1) the significance test is run per region on C-, u-, R - 1; the full-sample mask is descriptive only. (2) Fixtures add a hand-computed significant link and its leave-one-out versions; the main rule is verified on real data before results are read. (3) Interactions are centred on the column-5 sample of each risk set. (4) The density figure shows exit against density net of the fixed effects, and Spread/cohesion under none, linear, quadratic, spline and bins; the bins row at n_bins must equal column 7. (5) p_link swept (0.01, 0.05, 0.10); the note states the test's limits (per-link error rate, power, exchangeable regions). (6) j_checks guarded against empty or ambiguous inputs and extended to column 3's rows; j_rules uses the last estimation window. (7) Interpretive sentences and plot titles made neutral or computed.
+- Affects: R/space.R, R/structure.R, R/samples.R, R/justify.R, R/fixtures.R, R/config.R, _targets.R, scripts/check_fixtures.R, writing/method_note.qmd.
+- Version: plan v3.
+
+## D-36 — 2026-12-10
+- Question: review round 2 (verdict GO; minor items N1-N5).
+- Decision: (N1) the leave-one-out test skips pairs with no overlap (p = 1); time one window before the full run. (N2) panel B's highlighted row is labelled "linear (main effects)". (N3) D-32 and D-34 amended. (N4) p_link = 0.05 stated as a convention; link counts at 0.01 and 0.10 shown. (N5) the first real-data run is the first run of the main rule: before reading coefficients, check Gate 1 D6 `no_strong_neighbours` and D4 K shares against the quartile rule, all four `j_checks`, and `j_links$kept`.
+- Affects: R/structure.R, R/justify.R, writing/method_note.qmd, agents/decisions.md.
+- Version: plan v3.

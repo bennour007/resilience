@@ -161,8 +161,13 @@ expected_space <- function() {
                          1, 1, 0, 0,
                          0, 0, 1, 1,
                          0, 0, 1, 1), nrow = 4, byrow = TRUE)
+  # [Claude] plan v3 — significance mask, by hand. R = 4 regions, u = (3, 3, 3, 2). Every pair
+  # whose overlap is forced by the margins has P(overlap >= C) = 1 (A01-A02, A01-B01, A02-B01:
+  # u = 3, 3, overlap >= 2; A01-B02, A02-B02: u = 3, 2, overlap >= 1). B01-B02 (C = 2, u = 3, 2):
+  # P(X >= 2) = C(2,2) C(2,1) / C(4,3) = 2 / 4 = 0.5. No p < 0.05, so the mask is all zero.
+  sig <- matrix(0, 4, 4)
   list(window = 0L, regions = rownames(fixture_M_dense()), techs = techs,
-       C = C, u = c(3, 3, 3, 2), Phi = Phi, tau = 2/3, section_eq = section_eq)
+       C = C, u = c(3, 3, 3, 2), Phi = Phi, tau = 2/3, sig = sig, section_eq = section_eq)
 }
 
 #' Fixture space (C7)
@@ -185,6 +190,11 @@ fixture_space <- function() {
     u = ex$u,
     Phi = ex$Phi,
     tau = 0.6,
+    # [Claude] plan v3: C7 carries the significance mask and the link rule; the hand-made
+    # fixture tests the v1 quartile rule (tau set by hand), as before
+    sig = ex$sig,
+    rule = "quartile",
+    p_link = 0.05,
     section_eq = ex$section_eq
   )
 }
@@ -202,9 +212,10 @@ fixture_space <- function() {
 #' Techs are ordered (A01, A02, B01, B02); sections (A, A, B, B).
 expected_structure <- function() {
   techs <- c("A01", "A02", "B01", "B02")
-  blk <- function(region, omega, omega_full, omega_tail, K, spread, coh, sigma) {
+  # [Claude] plan v3: omega_tail removed from C8, so from the fixtures too
+  blk <- function(region, omega, omega_full, K, spread, coh, sigma) {
     data.frame(region = region, tech = techs, window = 0L, omega = omega,
-               omega_full = omega_full, omega_tail = omega_tail, K = as.integer(K),
+               omega_full = omega_full, K = as.integer(K),
                spread = spread, coh = coh, sigma = sigma, stringsAsFactors = FALSE)
   }
   # r1 = XA11, m = (1,1,1,0).
@@ -221,7 +232,6 @@ expected_structure <- function() {
   r1 <- blk("XA11",
             omega      = c(NA, NA, 0, 1),
             omega_full = c(2/3, 2/3, 1/2, 1),
-            omega_tail = c(2/3, 2/3, 1, 1),
             K          = c(0, 0, 0, 1),
             spread     = c(NA, NA, NA, 0),
             coh        = c(NA, NA, NA, NA),
@@ -243,7 +253,6 @@ expected_structure <- function() {
   r2 <- blk("XA21",
             omega      = c(0, 0, 2/3, 0),
             omega_full = c(3/10, 3/10, 2/3, 3/5),
-            omega_tail = c(1/2, 1/2, NA, 1),
             K          = c(0, 0, 2, 0),
             spread     = c(NA, NA, log(2), NA),
             coh        = c(NA, NA, 0, NA),
@@ -264,7 +273,6 @@ expected_structure <- function() {
   r3 <- blk("XB11",
             omega      = c(0, 1, 0, NA),
             omega_full = c(3/7, 1, 3/5, 3/5),
-            omega_tail = c(1, 1, 1, 3/5),
             K          = c(0, 2, 0, 0),
             spread     = c(NA, log(2), NA, NA),
             coh        = c(NA, 0, NA, NA),
@@ -285,7 +293,6 @@ expected_structure <- function() {
   r4 <- blk("XB21",
             omega      = c(1, 0, 0, NA),
             omega_full = c(1, 3/7, 3/5, 3/5),
-            omega_tail = c(1, 1, 1, 3/5),
             K          = c(2, 0, 0, 0),
             spread     = c(log(2), NA, NA, NA),
             coh        = c(0, NA, NA, NA),
@@ -320,11 +327,35 @@ expected_structure_r1_tau04 <- function() {
     region = "XA11", tech = c("A01", "A02", "B01", "B02"), window = 0L,
     omega = c(2/3, 2/3, 1/2, 1),
     omega_full = c(2/3, 2/3, 1/2, 1),
-    omega_tail = rep(NA_real_, 4),
     K = c(2L, 2L, 2L, 3L),
     spread = c(log(2), log(2), log(2), log(8/3)),
     coh = c(1/2, 1/2, 1/2, 1/2),
     sigma = c(1/2, 1/2, 0, 1/2),
     stringsAsFactors = FALSE
   )
+}
+
+# [Claude] plan v3 (review) — a non-empty significance mask, by hand, and its leave-one-out version.
+#' Fixture states with one significant link
+#'
+#' @description 10 regions, techs T01 and T02 (same section); XR01 and XR02 hold both, the other
+#'   eight hold neither (plan §5.4 v3).
+#' @details Full sample: R = 10, u = (2, 2), C = 2: P(X >= 2) = C(2,2) C(8,0) / C(10,2) = 1/45
+#'   = 0.022 < 0.05, so the link is significant. Leaving out XR01 (holds both): C- = 1, u- = (1, 1),
+#'   R - 1 = 9: P(X >= 1) = 1/9 = 0.111, link dropped, so T01 has no kept link (omega NA, K = 0).
+#'   Leaving out XR03 (holds neither): C- = 2, u- = (2, 2), R - 1 = 9: P(X >= 2) = 1/C(9,2) = 1/36
+#'   = 0.028, link kept; T02 is absent in XR03, so omega = 0, K = 0. A lower-tail error gives
+#'   P(X <= C) = 1 and fails the first check.
+#' @return C6 `states`.
+fixture_sig_states <- function() {
+  st <- expand.grid(region = sprintf("XR%02d", 1:10), tech = c("T01", "T02"),
+                    stringsAsFactors = FALSE)
+  st <- st[order(st$region, st$tech), ]
+  st$window <- 0L
+  st$M <- as.integer(st$region %in% c("XR01", "XR02"))
+  st$n <- ifelse(st$M == 1L, 3, 0)
+  st$rca <- ifelse(st$M == 1L, 2, 0)
+  st$state <- ifelse(st$M == 1L, "present", "absent")
+  rownames(st) <- NULL
+  st[c("region", "tech", "window", "n", "rca", "state", "M")]
 }

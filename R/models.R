@@ -1,12 +1,19 @@
 # Column specifications of Tables 1 and 2 (plan §9.2): regressors, sample flag, density-bin FE.
+# [Claude] plan v3: density is a standardised regressor with its own coefficient, and it
+# moderates Spread and cohesion (columns 5-6). Why not bins: omega = K * mean strength / D, so the
+# finer density is held, the more Spread's remaining variation is "more but weaker supporters";
+# the Spread coefficient drifts with the number of bins and no bin count is the right one.
+# Bins stay as a robustness column (7). The v1 unpruned-density column is dropped: the link
+# rules are compared directly in the justification targets (R/justify.R).
+inter <- c("spread_x_omega", "coh_x_omega")
 col_spec <- list(
-  list(x = character(0), s = NA_character_, bin = "omega_bin"),
-  list(x = "spread_z", s = "k_ge1", bin = "omega_bin"),
-  list(x = "spread_z", s = "k_ge2", bin = "omega_bin"),
-  list(x = "coh_z", s = "k_ge2", bin = "omega_bin"),
-  list(x = c("spread_z", "coh_z"), s = "k_ge2", bin = "omega_bin"),
-  list(x = c("spread_z", "coh_z", "sigma"), s = "k_ge2", bin = "omega_bin"),
-  list(x = c("spread_z", "coh_z"), s = "k_ge2", bin = "omega_full_bin")
+  list(x = "omega_z", s = NA_character_, bin = NA_character_),
+  list(x = c("omega_z", "spread_z"), s = "k_ge1", bin = NA_character_),
+  list(x = c("omega_z", "spread_z"), s = "k_ge2", bin = NA_character_),
+  list(x = c("omega_z", "coh_z"), s = "k_ge2", bin = NA_character_),
+  list(x = c("omega_z", "spread_z", "coh_z", inter), s = "k_ge2", bin = NA_character_),
+  list(x = c("omega_z", "spread_z", "coh_z", inter, "sigma"), s = "k_ge2", bin = NA_character_),
+  list(x = c("spread_z", "coh_z"), s = "k_ge2", bin = "omega_bin")
 )
 
 #' Fit one linear probability model
@@ -34,7 +41,8 @@ fit_cols <- function(data, y, ids) {
   fits <- purrr::map(ids, \(i) {
     sp <- col_spec[[i]]
     d <- if (is.na(sp$s)) data else data[data[[sp$s]], ]
-    fit_one(d, y, c(sp$x, "ell", "h"), c("fe_rw", "fe_tw", sp$bin))
+    # [Claude] plan v3: density bins enter the fixed effects only in column 7
+    fit_one(d, y, c(sp$x, "ell", "h"), c("fe_rw", "fe_tw", if (!is.na(sp$bin)) sp$bin))
   })
   purrr::set_names(fits, paste0(y, "_c", ids))
 }
@@ -85,7 +93,8 @@ fit_h2 <- function(risk_present, risk_absent, decisions) {
   # plan §9.4 — stacked samples, scaling, explicit interaction columns
   versions <- list(joint = list(x = c("spread_z", "coh_z"), s = "k_ge2"),
                    spread = list(x = "spread_z", s = "k_ge1"))
-  keep <- c("region", "tech", "spread_z", "coh_z", "ell", "h", "fe_rw", "fe_tw", "omega_bin")
+  # [Claude] plan v3: density enters linearly, with its own slope for each side of the stack
+  keep <- c("region", "tech", "spread_z", "coh_z", "ell", "h", "fe_rw", "fe_tw", "omega_z")
   fits <- purrr::map(versions, \(v) {
     p <- risk_present[risk_present[[v$s]], ]
     e <- risk_absent[risk_absent[[v$s]], ]
@@ -96,11 +105,12 @@ fit_h2 <- function(risk_present, risk_absent, decisions) {
       dplyr::mutate(
         spread_z_x_D = spread_z * D, coh_z_x_D = coh_z * D,
         ell_d1 = ell * D, ell_d0 = ell * (1L - D), h_d1 = h * D, h_d0 = h * (1L - D),
-        fe_rw_D = paste(fe_rw, D, sep = ":"), fe_tw_D = paste(fe_tw, D, sep = ":"),
-        omega_bin_D = paste(omega_bin, D, sep = ":")
+        omega_d1 = omega_z * D, omega_d0 = omega_z * (1L - D),
+        fe_rw_D = paste(fe_rw, D, sep = ":"), fe_tw_D = paste(fe_tw, D, sep = ":")
       )
-    fit_one(d, "y_t", c(v$x, paste0(v$x, "_x_D"), "ell_d1", "ell_d0", "h_d1", "h_d0"),
-            c("fe_rw_D", "fe_tw_D", "omega_bin_D"))
+    fit_one(d, "y_t", c(v$x, paste0(v$x, "_x_D"), "ell_d1", "ell_d0", "h_d1", "h_d0",
+                         "omega_d1", "omega_d0"),
+            c("fe_rw_D", "fe_tw_D"))
   })
 
   # plan §9.4 — Wald statistic on theta from coef() and vcov()
@@ -123,30 +133,8 @@ fit_h2 <- function(risk_present, risk_absent, decisions) {
   out
 }
 
-#' Structure-to-density ratios
-#'
-#' @description Column 5 for `lose` and `enter` with standardised linear omega, and the ratios
-#'   beta_S / beta_omega and beta_C / beta_omega (plan §9.5).
-#' @param risk_present C11 `risk_present`.
-#' @param risk_absent C11 `risk_absent`.
-#' @return C13 `ratios`: `outcome`, `measure`, `beta`, `beta_omega`, `ratio`.
-fit_ratios <- function(risk_present, risk_absent) {
-  # plan §9.5 — ratios
-  out <- dplyr::bind_rows(purrr::imap(list(lose = risk_present, enter = risk_absent), \(d, y) {
-    m <- fit_one(d[d$k_ge2, ], y, c("spread_z", "coh_z", "omega_z", "ell", "h"),
-                 c("fe_rw", "fe_tw"))
-    b <- stats::coef(m$fit)
-    dplyr::tibble(outcome = y, measure = c("spread", "coh"),
-                  beta = unname(b[c("spread_z", "coh_z")]), beta_omega = unname(b[["omega_z"]]),
-                  ratio = beta / beta_omega)
-  }))
-
-  stopifnot(
-    identical(names(out), c("outcome", "measure", "beta", "beta_omega", "ratio")),
-    nrow(out) == 4L
-  )
-  out
-}
+# [Claude] plan v3: fit_ratios() (plan §9.5) removed. A ratio of two coefficients has no
+# standard error here and used a linear density term unlike every other model.
 
 #' Quantile bin index
 #'
@@ -186,7 +174,11 @@ fit_figure1 <- function(risk_present, params) {
     }
     dummies <- sprintf("bin_t%d_q%d", cells$tercile, cells$quintile)
     list(
-      model = fit_one(d, "exit", c(dummies, ctrl, "ell", "h"), c("fe_rw", "fe_tw", "omega_bin")),
+      # [Claude] plan v3: tercile intercepts added to the fixed effects. Without them the omitted
+      # category was Q1 of all terciles pooled, so "Q1 = 0 in each tercile" (plan §9.6) did not hold.
+      # [Claude] plan v3: density held by the linear term, as in the main models
+      model = fit_one(d, "exit", c(dummies, ctrl, "omega_z", "ell", "h"),
+                      c("fe_rw", "fe_tw", "tercile")),
       bins = dplyr::summarise(dplyr::group_by(d, tercile, quintile), mean_x = mean(.data[[m]]),
                               .groups = "drop") |> dplyr::mutate(panel = m, .before = 1)
     )

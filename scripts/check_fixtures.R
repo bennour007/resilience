@@ -82,6 +82,9 @@ if (inherits(sp, "error")) {
   check_mat("C7 Phi", sp$Phi, exs$Phi)
   check("C7 tau", all.equal(exs$tau, as.numeric(sp$tau)))
   check_mat("C7 section_eq", sp$section_eq, exs$section_eq)
+  # [Claude] plan v3: significance mask, hand-computed in expected_space()
+  check_mat("C7 sig", sp$sig, exs$sig)
+  check("C7 rule", identical(sp$rule, params$link_rule))
 }
 
 # --- Pair 2b: plan §6 on the hand-built space (tau = 0.6) -------------------------------------
@@ -102,6 +105,31 @@ rows04 <- tryCatch(structure_region(space04, 1), error = function(e) e)
 check("C8 structure_region tau = 0.4, r_index = 1 (XA11)",
       if (inherits(rows04, "error")) paste("error:", conditionMessage(rows04))
       else all.equal(norm(expected_structure_r1_tau04()), norm(rows04)))
+
+# --- [Claude] plan v3: the link rules agree where they must -----------------------------------
+# (a) unpruned: the pruned density is the unpruned density
+sp_u <- space
+sp_u$rule <- "unpruned"
+st_u <- structure_window(sp_u)
+check("C8 unpruned rule: omega equals omega_full", isTRUE(all.equal(st_u$omega, st_u$omega_full)))
+# (b) significance with p_link > 1 keeps every positive link, so it equals unpruned
+sp_s <- space
+sp_s$rule <- "significance"
+sp_s$p_link <- 2
+check("C8 significance with p_link > 1 equals unpruned", all.equal(norm(st_u), norm(structure_window(sp_s))))
+# (d) a non-empty mask by hand, and the leave-one-out test (fixture_sig_states(), R/fixtures.R)
+sg <- build_space(fixture_sig_states(), 0L, params)
+check("C7 sig: R = 10, u = (2, 2), C = 2 gives p = 1/45, link kept", identical(sg$sig[1, 2], 1))
+r1 <- structure_region(sg, 1)
+check("C8 leave-one-out, XR01 out: p = 1/9, link dropped (omega NA, K = 0)",
+      is.na(r1$omega[1]) && r1$K[1] == 0L)
+r3 <- structure_region(sg, 3)
+check("C8 leave-one-out, XR03 out: p = 1/36, link kept (omega = 0, K = 0)",
+      identical(r3$omega[1], 0) && r3$K[1] == 0L)
+# (c) quartile with tau = 0 keeps every positive link, so it equals unpruned too
+sp_q <- space
+sp_q$tau <- 0
+check("C8 quartile with tau = 0 equals unpruned", all.equal(norm(st_u), norm(structure_window(sp_q))))
 
 # --- Summary ----------------------------------------------------------------------------------
 n_fail <- sum(!unlist(results))

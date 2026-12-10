@@ -59,7 +59,9 @@ gate1_diagnostics <- function(clean_audit, states, panel, risk_present, risk_abs
     dplyr::ungroup()
 
   # plan §8.1 D5, §8.2 — correlations and VIFs
-  vars <- c("omega", "omega_full", "omega_tail", "spread", "coh")
+  # [Claude] plan v3: omega_tail removed (it existed only for the quartile cut); keeping it
+  # would also have dropped every row in drop_na() below, since it is no longer computed
+  vars <- c("omega", "omega_full", "spread", "coh")
   upper <- function(R, stat) {
     ij <- which(upper.tri(R), arr.ind = TRUE)
     dplyr::tibble(stat = stat, var1 = vars[ij[, 1]], var2 = vars[ij[, 2]], value = R[ij])

@@ -6,6 +6,7 @@
 #' @param structure C8 `structure`.
 #' @return C9 `panel`.
 build_panel <- function(states, structure) {
+  # [Claude] plan v3: omega_tail is gone from C8, so it is gone from the selection below
   # plan §7.1 — pair each cell with t+1 and t-1
   nxt <- dplyr::transmute(states, region, tech, window = window - 1L,
                           state_next = state, rca_next = rca)
@@ -50,14 +51,14 @@ build_panel <- function(states, structure) {
       )
     ) |>
     dplyr::select(region, tech, window, state, state_next, n, rca, rca_next, h, risk,
-                  exit, exit_bound, lose, enter, omega, omega_full, omega_tail, K, spread, coh,
+                  exit, exit_bound, lose, enter, omega, omega_full, K, spread, coh,
                   sigma, drop_reason)
 
   elig <- is.na(out$drop_reason)
   stopifnot(
     identical(names(out), c("region", "tech", "window", "state", "state_next", "n", "rca",
                             "rca_next", "h", "risk", "exit", "exit_bound", "lose", "enter",
-                            "omega", "omega_full", "omega_tail", "K", "spread", "coh", "sigma",
+                            "omega", "omega_full", "K", "spread", "coh", "sigma",
                             "drop_reason")),
     nrow(out) == nrow(states),
     !anyDuplicated(out[c("region", "tech", "window")]),

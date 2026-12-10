@@ -36,25 +36,23 @@ write_table1 <- function(models_A, params) {
   params$outputs$table1
 }
 
-#' Write Table 2, the H2 table and the ratios
+#' Write Table 2 and the H2 table
 #'
-#' @description Writes the entry coefficient table, the H2 Wald tests and the structure-to-density
-#'   ratios as CSV (plan §9.7).
+#' @description Writes the entry coefficient table and the H2 Wald tests as CSV (plan §9.7).
 #' @param models_B C13 `models_B`.
 #' @param h2 C13 `h2`.
-#' @param ratios C13 `ratios`.
 #' @param params Parameter list from `make_params()`.
-#' @return Character(3), paths of the files written (table 2, H2, ratios).
-write_table2 <- function(models_B, h2, ratios, params) {
-  # plan §9.7 — Table 2, H2 table (primary flag), ratios
+#' @return Character(2), paths of the files written (table 2, H2).
+write_table2 <- function(models_B, h2, params) {
+  # [Claude] plan v3: ratios dropped (see R/models.R)
+  # plan §9.7 — Table 2, H2 table (primary flag)
   tab <- coef_table(models_B, "table2")
   h2_tab <- dplyr::transmute(h2$wald, version, statistic = stat, df, p_value,
                              primary = version == h2$primary)
-  out <- unlist(params$outputs[c("table2", "h2", "ratios")])
+  out <- unlist(params$outputs[c("table2", "h2")])
   for (d in unique(dirname(out))) dir.create(d, recursive = TRUE, showWarnings = FALSE)
   utils::write.csv(tab, out[["table2"]], row.names = FALSE)
   utils::write.csv(h2_tab, out[["h2"]], row.names = FALSE)
-  utils::write.csv(ratios, out[["ratios"]], row.names = FALSE)
 
   stopifnot(
     identical(names(tab), c("table", "model", "outcome", "column", "term", "estimate",

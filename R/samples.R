@@ -32,6 +32,8 @@ make_risk_set <- function(panel, risk, scale_params, params) {
   mu <- stats::setNames(scale_params$mean, scale_params$measure)
   sdv <- stats::setNames(scale_params$sd, scale_params$measure)
 
+  ctr <- function(x, keep) x - mean(x[keep], na.rm = TRUE)
+
   # plan §7.3 — depth control; §7.4 — bins; §7.5 — standardisation; §7.6 — identifiers
   out <- panel |>
     dplyr::filter(is.na(drop_reason), risk == rs) |>
@@ -42,6 +44,11 @@ make_risk_set <- function(panel, risk, scale_params, params) {
       spread_z = (spread - mu[["spread"]]) / sdv[["spread"]],
       coh_z = (coh - mu[["coh"]]) / sdv[["coh"]],
       omega_z = (omega - mu[["omega"]]) / sdv[["omega"]],
+      # [Claude] plan v3: density moderates arrangement; interactions built as explicit columns
+      # (plan §9.1). Each factor is centred on this risk set's K >= 2 rows (the column-5 sample),
+      # so the main effects are slopes at that sample's means, not at the pooled mean (review)
+      spread_x_omega = ctr(spread_z, K >= 2L) * ctr(omega_z, K >= 2L),
+      coh_x_omega = ctr(coh_z, K >= 2L) * ctr(omega_z, K >= 2L),
       k_ge1 = K >= 1L,
       k_ge2 = K >= 2L,
       fe_rw = paste(region, window, sep = ":"),
@@ -51,7 +58,8 @@ make_risk_set <- function(panel, risk, scale_params, params) {
   bins <- c("bin_0", sprintf("d%02d", seq_len(params$n_bins)))
   stopifnot(
     identical(names(out), c(names(panel), "ell", "omega_bin", "omega_full_bin", "spread_z",
-                            "coh_z", "omega_z", "k_ge1", "k_ge2", "fe_rw", "fe_tw")),
+                            "coh_z", "omega_z", "spread_x_omega", "coh_x_omega", "k_ge1", "k_ge2",
+                            "fe_rw", "fe_tw")),
     !anyDuplicated(out[c("region", "tech", "window")]),
     all(out$risk == rs), all(is.na(out$drop_reason)),
     is.finite(out$ell) |> all(),

@@ -1,0 +1,377 @@
+---
+title: "Methodological note: data, measures and parameters"
+subtitle: "Link structure and the survival of regional specialisations — plan v3"
+author: "Mohamed Hsin Bennour"
+date: today
+format:
+  html:
+    toc: true
+    toc-depth: 2
+    number-sections: true
+    code-fold: true
+    code-summary: "Code"
+    embed-resources: true
+    fig-width: 8
+    fig-height: 4.5
+execute:
+  echo: true
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: setup
+#| include: false
+pacman::p_load(here, targets, tidyverse, knitr, patchwork, scales)
+source(here("R", "config.R"))
+params <- make_params()
+store <- here("_targets")
+rd <- \(name) tar_read_raw(name, store = store)
+pct <- \(x, d = 0) scales::percent(x, accuracy = 10^-d)
+num <- \(x) scales::comma(x)
+
+clean_audit <- rd("clean_audit")
+states <- rd("states")
+gate1 <- rd("gate1")
+j_floor <- rd("j_floor")
+j_links <- rd("j_links")
+j_rules <- rd("j_rules")
+j_spread <- rd("j_spread")
+j_density <- rd("j_density")
+j_checks <- rd("j_checks")
+
+fl <- j_floor$data
+fl_main <- filter(fl, main)
+fl_none <- filter(fl, c_min == 0)
+weak <- filter(j_links$data, !above_tau)
+strong <- filter(j_links$data, above_tau)
+rs <- j_rules$summary
+sp <- j_spread$data
+```
+
+::: {.callout-note}
+## How to read this note
+Every choice is stated once, with its reason and, where the reason is a claim about the data,
+the figure that tests it. Every number is read from the pipeline (`_targets`), so the note is
+rebuilt with the results. A choice that needs more than a sentence to defend is not used.
+:::
+
+# The question
+
+Relatedness density says *how much* of a technology's related neighbourhood a region holds. It
+does not say how that support is *arranged*. **Q1:** at the same density, does the arrangement of
+a technology's supporting links predict whether a regional specialisation is kept? **Q2:** does
+it matter differently for keeping a specialisation than for gaining one?
+
+Arrangement is measured on two axes: **variety** (Spread: how many supporters, effectively) and
+**cohesion** (how strongly the supporters are linked to each other).
+
+# Data
+
+Patents filed at the EPO (OECD REGPAT), one row per patent × inventor region (NUTS2) ×
+technology class (IPC, 4 characters).
+
+| Step | Rule | Why |
+|---|---|---|
+| 1 | Drop extra-regio codes (`ZZ$`) | They are not places. |
+| 2 | Keep European prefixes (`r length(params$keep_prefixes)` countries) | The region set is the European one. |
+| 3 | Remove duplicate rows | One patent counts once per region and class. |
+| 4 | Drop the last `r params$lag_trim_years` years | Recent filings are not yet complete. |
+| 5 | Keep only complete 3-year windows | A window must cover the same span as the others. |
+
+```{r}
+#| label: tbl-clean
+#| tbl-cap: "Rows remaining after each cleaning step."
+clean_audit |>
+  transmute(Step = step, `Rows before` = num(rows_before), `Rows after` = num(rows_after)) |>
+  kable()
+```
+
+**Windows.** Years are pooled into non-overlapping `r params$window_length`-year windows
+anchored so that `r params$window_anchor`–`r (params$window_anchor + params$window_length - 1) %% 100`
+is one window. *Why:* pooling three years removes most count noise, and the anchor keeps the
+crisis years together.
+
+**Fractional counts.** Each patent adds exactly 1, split equally over its regions and classes:
+$$w_p=\frac{1}{|R_p|\,|I_p|},\qquad n_{rit}=\sum_{p\in t} w_p\,\mathbb 1[r\in R_p]\,\mathbb 1[i\in I_p].$$
+Regions are counted after step 2, so a co-inventor outside Europe moves weight to the European
+regions (decision D-14). *Why:* totals then equal the number of European patents.
+
+# Specialisation states
+
+$$\mathrm{RCA}_{rit}=\frac{n_{rit}/N_{rt}}{N_{it}/N_t}$$
+
+| State | Rule |
+|---|---|
+| present | RCA > `r params$tau1` and $n\ge$ `r params$c_min` |
+| undefined | RCA > `r params$tau1` and $n<$ `r params$c_min` |
+| intermediate | `r params$tau0` ≤ RCA ≤ `r params$tau1` |
+| absent | RCA < `r params$tau0` |
+
+The intermediate band stops small moves around RCA = 1 from counting as gains or losses
+(the convention of O'Clery et al. 2021, as cited in plan v1).
+
+## The count floor ($n\ge$ `r params$c_min`)
+
+*Why:* a specialisation that rests on a fraction of one patent is noise. The test is whether a
+floor selects specialisations that last; every floor is judged by one criterion, RCA > 1 in the
+next window.
+
+```{r}
+#| label: fig-floor
+#| fig-cap: "Share of present cells still specialised (RCA > 1) one window later, by count floor. Orange: the floor used."
+j_floor$plot
+```
+
+Without a floor, `r pct(fl_none$keep_rca)` of present cells keep RCA > 1; with $n\ge$
+`r params$c_min`, `r pct(fl_main$keep_rca)` do. The cost: only `r pct(fl_main$share_of_rca1)` of
+RCA > 1 cells count as present; the rest are *undefined* and enter no risk set. The table gives the gain from each step;
+the floor of `r params$c_min` is plan v1's, and the other floors are shown beside it.
+
+```{r}
+#| label: tbl-floor
+#| tbl-cap: "Present cells and their stability by count floor."
+fl |>
+  arrange(c_min) |>
+  transmute(Floor = c_min, `Present cells` = num(present), `Share of RCA > 1 cells` = pct(share_of_rca1),
+            `RCA > 1 at t+1` = pct(keep_rca, 1),
+            `Gain (points)` = c(NA, diff(round(100 * keep_rca, 1)))) |>
+  kable()
+```
+
+# The technology space
+
+Presence $M_{rit}=\mathbb 1[\text{present}]$. Per window, with $C=M^\top M$ (regions holding both
+technologies) and $u_i$ (regions holding $i$), proximity is
+$$\phi_{ij}=\frac{C_{ij}}{\max(u_i,u_j)}.$$
+
+**Leave one region out.** For region $r$ the space is rebuilt without $r$:
+$C^-=C-m_rm_r^\top$, $u^-=u-m_r$. *Why:* a region must not create the links used to predict its
+own survival.
+
+## Which links count (plan v3)
+
+A link is kept when two technologies co-specialise **more often than chance**. If regions
+specialised in $i$ and $j$ independently, the overlap would be hypergeometric:
+$$p_{ij}=\Pr\left(X\ge C_{ij}\right),\quad X\sim\text{Hypergeometric}(R,\ u_j,\ u_i),\qquad
+\text{keep if } p_{ij}<`r params$p_link`.$$
+For region $r$ the test is run on the leave-one-out counts ($C^-$, $u^-$, $R-1$), so a region's
+own holdings never decide which of its links count. (A full-sample mask, decided pair by pair,
+would let a present cell's own region push its links over the threshold, but not an absent cell's.)
+
+*Why:* plan v1 pruned links below the top quartile of strength, on the grounds that weak links
+are chance co-specialisation. That claim can be tested directly, and the test also shows what the
+quartile cut gets wrong.
+
+```{r}
+#| label: fig-links
+#| fig-cap: "Share of positive links that beat chance at the 5% level, by window, above and below the v1 quartile threshold. Dashed: the share expected if every link were chance."
+j_links$plot
+```
+
+Below the v1 threshold, `r pct(min(weak$share_sig))`–`r pct(max(weak$share_sig))` of links beat
+chance at the `r pct(params$p_link)` level; above it, `r pct(min(strong$share_sig))`–`r pct(max(strong$share_sig))`.
+A strength cut therefore drops links that pass the test and keeps some that do not. What the test
+does and does not do: it fixes the chance of keeping a pure-chance link at about `r pct(params$p_link)` per
+link (less, as the test is discrete), so with tens of thousands of pairs some chance links remain;
+a link that fails it is not shown to be real, which for rare technologies may be a matter of power;
+and its null treats regions as exchangeable, so it does not adjust for how diverse each region is.
+The v1 quartile rule and the unpruned space are reported as checks; the table shows how many links
+each level of the test keeps.
+
+```{r}
+#| label: tbl-links
+#| tbl-cap: "Positive links per window, and links kept by the v1 quartile cut and by the full-sample test at each level."
+j_links$kept |> kable()
+```
+
+# Measures
+
+For technology $i$ in region $r$ (window $t$), with $\tilde\phi$ the kept leave-one-out links:
+
+| Measure | Definition | Reads as |
+|---|---|---|
+| Density $\omega$ | $\sum_j\tilde\phi_{ij}m_j \,/\, \sum_j\tilde\phi_{ij}$ | share of $i$'s related neighbourhood the region holds |
+| Supporters $K$ | present $j$ with $\tilde\phi_{ij}>0$ | how many related technologies the region has |
+| Spread | $-\log\sum_j p_j^2$, $\ p_j=\tilde\phi_{ij}m_j/\sum_k\tilde\phi_{ik}m_k$ | variety: the log effective number of supporters |
+| Cohesion | $\sum_{j\ne k}p_jp_k\tilde\phi_{jk}\,/\,\sum_{j\ne k}p_jp_k$ | how linked the supporters are to each other (0–1) |
+| Same-section share $\sigma$ | $\sum_j p_j\,\mathbb 1[\mathrm{sec}(j)=\mathrm{sec}(i)]$ | whether support comes from the same broad field |
+
+## Spread is a variety (entropy) measure
+
+Spread is the Rényi entropy of order 2 of the supporter weights, i.e. the log of the effective
+number of supporters. Writing $\mathrm{CV}$ for the (population, divisor $K$) coefficient of variation of the
+supporters' link weights, $\sum_jp_j^2=(1+\mathrm{CV}^2)/K$, so
+
+$$\text{Spread}=\underbrace{\log K}_{\text{how many}}\;-\;\underbrace{\log\!\left(1+\mathrm{CV}^2\right)}_{\text{how unevenly weighted}}.$$
+
+It equals $\log K$ when all supporters weigh the same and falls below it as weights diverge. The
+question is which part carries the variation in the data.
+
+```{r}
+#| label: fig-spread
+#| fig-cap: "The two parts of Spread on the main sample (present cells, K ≥ 2), on one scale."
+#| fig-height: 5
+j_spread$plot
+```
+
+Across `r num(sp$cells)` present cells with $K\ge2$, the variance of $\log K$ is
+`r round(sp$var_log_k, 3)` and that of the evenness term `r signif(sp$var_evenness, 2)`;
+cor(Spread, log K) = `r round(sp$cor_spread_logk, 3)`. Spread is read as **variety**, the
+effective number of supporters, by definition; the split shows how much of that variety is count
+rather than evenness. The same comparison under each link rule, in the last estimation window:
+
+```{r}
+#| label: fig-rules
+#| fig-cap: "Spread against log K for present cells (K ≥ 2) in the last estimation window, under each link rule. Dashed: equal weights."
+#| fig-height: 3.5
+j_rules$plot
+```
+
+```{r}
+#| label: tbl-rules
+#| tbl-cap: "Measures under each link rule, last estimation window (present cells, K ≥ 2)."
+rs |>
+  transmute(Rule = rule, Cells = num(cells), `cor(Spread, log K)` = round(cor_spread_logk, 3),
+            `SD log K` = round(sd_log_k, 3), `SD evenness` = round(sd_evenness, 3),
+            `Mean cohesion` = round(mean_coh, 3), Used = if_else(main, "✓", "")) |>
+  kable()
+```
+
+**What density fixes.** Since $\omega=K\bar s/D_i$, with $\bar s$ the mean strength of the
+supporters' links and $D_i=\sum_j\tilde\phi_{ij}$ set by the technology (it varies by region only through the
+leave-one-out step), holding density fixed
+means more supporters come with weaker links each. At fixed density, a higher Spread therefore
+means *many weaker supporters rather than a few strong ones*.
+
+# Panel, outcomes and controls
+
+Each cell at $t$ is paired with $t+1$ (outcome) and $t-1$ (history $h=M_{ri,t-1}$). Cells are
+dropped in this order: last window, first window, region missing at $t-1$, cell missing at $t+1$,
+not present or absent at $t$, no kept link ($\omega$ undefined; `no_strong_neighbours` in the code).
+
+```{r}
+#| label: tbl-drops
+#| tbl-cap: "Panel rows by drop reason (Gate 1, D6)."
+gate1$d6 |> filter(part == "panel") |> transmute(Reason = step, Rows = num(n)) |> kable()
+```
+
+| Outcome | Risk set at $t$ | 1 if at $t+1$ |
+|---|---|---|
+| `exit` (primary) | present | not present |
+| `exit_bound` | present | intermediate or absent |
+| `lose` | present | absent |
+| `enter` | absent | present |
+
+*Why `exit` is primary:* power; `exit_bound` bounds the effect of cells that fall below the count
+floor. `lose` and `enter` are both two-step moves on the ladder, which makes them comparable (Q2).
+Controls: depth $\ell=\log\mathrm{RCA}$ (present) or $\log(1+\mathrm{RCA})$ (absent), and history $h$.
+
+## Holding density fixed
+
+Density enters as a standardised regressor $\omega_z$ with its own coefficient, and it moderates
+Spread and cohesion:
+$$\text{exit}=\beta_\omega\omega_z+\beta_S S_z+\beta_C C_z+\gamma_S\,\tilde S\tilde\omega+\gamma_C\,\tilde C\tilde\omega+\ell+h+\alpha_{rt}+\delta_{it},$$
+where the tildes centre each factor on the column-5 sample (cells with $K\ge2$ in the risk set).
+So $\beta_S,\beta_C$ are the associations at that sample's mean density, $\gamma_S,\gamma_C$ how they
+change per SD of density, and $\beta_\omega$ is density's slope at the sample's mean Spread and cohesion.
+
+*Why not density bins:* density is built from the same links as Spread. Since
+$\omega=K\bar s/D_i$, at fixed density $\Delta\log K\approx-\Delta\log\bar s$: the more finely
+density is held, the more Spread's remaining variation means "more but weaker supporters", so
+the Spread coefficient can move with the number of bins without any bin count being right.
+
+*Disclosure:* this specification replaces plan v1's bins, and the 2026-12-07 pre-run lock (50 bins),
+after the Spread coefficient was seen to move with the number of bins (D-31). It is not
+pre-specified. Bins remain as Table 1 column 7.
+
+```{r}
+#| label: fig-density
+#| fig-cap: "A: exit against density after removing the fixed effects and controls (dots: 20 equal-count bins; dashed: straight line; dotted: quadratic). B: Spread and cohesion coefficients (no interactions) under each form of the density control; orange: the linear term, main effects only (column 5 adds the interactions, so its β_S and β_C are slopes at mean density, not these averages). The bins row at the plan's number of bins is Table 1 column 7."
+#| fig-height: 8
+j_density$plot
+```
+
+If panel A follows the straight line, a linear term is adequate given the fixed effects. Panel B
+shows whether Spread and cohesion depend on the form of the density control: if the quadratic and
+spline rows agree with the linear one, the linear term is not missing curvature; rows that differ
+show how much the estimates depend on what is held fixed. $\beta_S$ is stated as conditional on the
+linear form.
+
+# Models
+
+Linear probability models (`fixest::feols`) with region × window and technology × window fixed
+effects, standardised density, $\ell$ and $h$; standard errors clustered by region and by technology.
+Spread and cohesion are standardised once, pooled over both risk sets.
+
+| Column | Adds | Sample |
+|---|---|---|
+| 1 | density | all eligible |
+| 2 | + Spread | $K\ge1$ |
+| 3 | + Spread | $K\ge2$ |
+| 4 | + cohesion | $K\ge2$ |
+| **5 (primary)** | density + Spread + cohesion + both × density | $K\ge2$ |
+| 6 | (5) + $\sigma$ | $K\ge2$ |
+| 7 | Spread + cohesion, density bins instead of the linear term (no interactions) | $K\ge2$ |
+
+**Q2 (stacked test).** `lose` ($D=1$, sign flipped) and `enter` ($D=0$) are stacked, each scaled by
+its mean, with every control, density and fixed effect interacted with $D$; $H_0:\theta=0$ says a structure
+raises the chance of gaining by the same percentage as it lowers the chance of losing.
+H2 has no density interactions, so θ compares associations averaged over density.
+
+**Figure 1.** Quintiles of Spread (or cohesion) within density terciles. Plan v3 adds tercile
+intercepts, so quintile 1 is the reference *within* each tercile, as the figure claims;
+density is held by the linear term, as in the main models.
+
+# Parameter register
+
+```{r}
+#| label: tbl-register
+#| tbl-cap: "Every parameter, its value, its reason and its evidence."
+tribble(
+  ~Parameter, ~Value, ~Reason, ~Evidence,
+  "Windows", sprintf("%d years, anchored %d", params$window_length, params$window_anchor), "pooling removes count noise; crisis years kept together", "convention",
+  "Filing-lag trim", sprintf("last %d years", params$lag_trim_years), "recent filings incomplete", "convention",
+  "Fractional counts", "after the European filter", "totals equal European patents (D-14)", "definition",
+  "Presence", sprintf("RCA > %g, n ≥ %g", params$tau1, params$c_min), "short-lived specialisations are noise", "@fig-floor, @tbl-floor",
+  "Absence", sprintf("RCA < %g", params$tau0), "band stops small moves counting", "O'Clery et al. (2021)",
+  "Leave one region out", "per region", "a region must not create its own links", "definition",
+  "Link rule", sprintf("hypergeometric p < %g, leave-one-out", params$p_link), "drop links indistinguishable from chance; the region never decides its own links; 5% is a convention (links kept at 1% and 10% in @tbl-links)", "@fig-links, @tbl-links",
+  "Spread", "Rényi-2 entropy (log effective number)", "variety of support", "@fig-spread, @fig-rules",
+  "Density control", "linear (standardised), interacting with Spread and cohesion", "bins redefine Spread's comparison as they get finer; chosen after seeing the drift (D-31)", "@fig-density",
+  "Density bins (robustness)", sprintf("bin 0 + %d bins", params$n_bins), "the v1 control, kept as column 7", "@fig-density",
+  "Clustering", "region and technology", "shocks shared within each", "convention",
+  "H2 primary version", sprintf("joint, unless D8 < %g", params$h2_switch), "fixed before seeing data", "Gate 1 R2"
+) |>
+  kable()
+```
+
+# Tests
+
+**Fixtures** (`scripts/check_fixtures.R`): hand-computed values for counts, grid, RCA, states,
+the space and every structure measure; a hand-computed significant link and its leave-one-out
+version (one dropped, one kept); and identities between the link rules (significance with
+$p_{\text{link}}>1$ = unpruned = quartile with $\tau=0$).
+
+**Contracts:** every function checks its own output (`stopifnot`), including
+$0\le\text{Spread}\le\log K$ and the properties of the mask.
+
+**Tests by construction** (`j_checks`): the figures above describe the specification that produced
+the results. They catch drift between a figure and the model it justifies, not errors in the
+measures themselves (the fixtures do that).
+
+```{r}
+#| label: tbl-checks
+j_checks |> mutate(pass = if_else(pass, "PASS", "FAIL")) |> kable(col.names = c("Check", "Result"))
+```
+
+# Changes from plan v1 (this is plan v3)
+
+- Links: hypergeometric significance, tested leaving each region out, replaces the top-quartile cut (the quartile rule is a check).
+- `omega_tail` removed (it only checked the quartile cut).
+- Spread kept and read as variety; its decomposition is reported.
+- Density: a standardised regressor with interactions (centred on the column-5 sample) replaces the bins; bins kept as column 7. Not pre-specified (D-31).
+- Table 1 column 7: density bins (was: unpruned density, now covered by the link-rule comparison).
+- H2 and Figure 1: density held by the linear term.
+- Figure 1: tercile intercepts added.
+- Structure-to-density ratios dropped (no standard error; a different specification).
