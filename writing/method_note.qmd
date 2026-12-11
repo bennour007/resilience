@@ -283,11 +283,11 @@ the Spread coefficient can move with the number of bins without any bin count be
 
 *Disclosure:* this specification replaces plan v1's bins, and the 2026-12-07 pre-run lock (50 bins),
 after the Spread coefficient was seen to move with the number of bins (D-31). It is not
-pre-specified. Bins remain as Table 1 column 7.
+pre-specified. Bins remain as column 7 of the exit models.
 
 ```{r}
 #| label: fig-density
-#| fig-cap: "A: exit against density after removing the fixed effects and controls (dots: 20 equal-count bins; dashed: straight line; dotted: quadratic). B: Spread and cohesion coefficients (no interactions) under each form of the density control; orange: the linear term, main effects only (column 5 adds the interactions, so its β_S and β_C are slopes at mean density, not these averages). The bins row at the plan's number of bins is Table 1 column 7."
+#| fig-cap: "A: exit against density after removing the fixed effects and controls (dots: 20 equal-count bins; dashed: straight line; dotted: quadratic). B: Spread and cohesion coefficients (no interactions) under each form of the density control; orange: the linear term, main effects only (column 5 adds the interactions, so its β_S and β_C are slopes at mean density, not these averages). The bins row at the plan's number of bins is column 7 of the exit models."
 #| fig-height: 8
 j_density$plot
 ```
@@ -319,7 +319,7 @@ its mean, with every control, density and fixed effect interacted with $D$; $H_0
 raises the chance of gaining by the same percentage as it lowers the chance of losing.
 H2 has no density interactions, so θ compares associations averaged over density.
 
-**Figure 1.** Quintiles of Spread (or cohesion) within density terciles. Plan v3 adds tercile
+**Tercile figure** (`output/figures/figure1.pdf`). Quintiles of Spread (or cohesion) within density terciles. Plan v3 adds tercile
 intercepts, so quintile 1 is the reference *within* each tercile, as the figure claims;
 density is held by the linear term, as in the main models.
 

@@ -1,0 +1,239 @@
+---
+title: "How support is arranged: link structure and the survival of regional technological specialisations"
+subtitle: "Draft — data, methods and results (plan v3)"
+author: "Mohamed Hsin Bennour"
+date: today
+abstract: |
+  *To be written once the results are final.*
+format:
+  pdf:
+    number-sections: true
+    documentclass: article
+    papersize: a4
+    geometry: margin=2.5cm
+    pdf-engine: lualatex
+    fig-pos: "t"
+  html:
+    toc: true
+    number-sections: true
+    embed-resources: true
+    fig-dpi: 300
+execute:
+  echo: false
+  warning: false
+  message: false
+crossref:
+  fig-prefix: Figure
+  tbl-prefix: Table
+---
+
+```{r}
+#| label: setup
+pacman::p_load(here, targets, tidyverse, modelsummary, tinytable, scales)
+if (knitr::is_latex_output()) knitr::opts_chunk$set(dev = "cairo_pdf") else knitr::opts_chunk$set(dev = "ragg_png")
+source(here("R", "config.R"))
+source(here("R", "paper.R"))
+params <- make_params()
+rd <- \(name) tar_read_raw(name, store = here("_targets"))
+states <- rd("states")
+gate1 <- rd("gate1")
+rp <- rd("risk_present")
+ra <- rd("risk_absent")
+A <- rd("models_A")
+B <- rd("models_B")
+h2 <- rd("h2")
+sc <- rd("scale_params")
+
+# numbers quoted in the text, all from the stored models, in percentage points
+ct5 <- fixest::coeftable(A$exit_c5$fit)
+ci5 <- 100 * confint(A$exit_c5$fit)
+pt <- \(t) 100 * ct5[t, 1]
+ci <- \(t) paste(num_txt(ci5[t, 1]), "to", num_txt(ci5[t, 2]))
+f1 <- \(x) num_txt(x)
+w_prim <- h2$wald[h2$wald$version == h2$primary, ]
+pval <- \(p) if (p < 0.001) "< 0.001" else paste("=", sprintf("%.3f", p))
+w <- sort(unique(states$window))
+add_mean <- \(models, label) {
+  as.data.frame(c(list(term = label), lapply(models, \(m) sprintf("%.3f", mean_y(m)))), check.names = FALSE)
+}
+```
+
+# Data
+
+Patents filed at the European Patent Office come from the OECD REGPAT database, which assigns
+each patent to the NUTS2 regions of its inventors and to its IPC technology classes (4-digit).
+Each patent counts once, split equally across its regions and classes, so counts $n_{rit}$ are
+fractional. Years are pooled into non-overlapping `r params$window_length`-year windows anchored so
+that `r win_label(0, params)` is one window; the last `r params$lag_trim_years` years are dropped
+because recent filings are incomplete. @tbl-sample summarises the sample.
+
+```{r}
+#| label: tbl-sample
+#| tbl-cap: "The sample. Shares are of all region × technology × window cells. A cell is eligible when its window has a previous and a next window, its region is observed in the previous window, the cell is observed in the next window, and its technology has at least one kept link."
+tab_sample(states, rp, ra, params) |>
+  tt() |>
+  format_tt(escape = TRUE) |>
+  style_tt(i = c(6:9, 11, 13), indent = 1) |>
+  style_tt(j = 2, align = "r")
+```
+
+A region is specialised in a technology when its revealed comparative advantage,
+$\mathrm{RCA}_{rit}=(n_{rit}/N_{rt})/(N_{it}/N_t)$, exceeds `r params$tau1`. Cells fall into four
+states: *present* ($\mathrm{RCA}>`r params$tau1`$ and $n\geq`r params$c_min`$), *undefined*
+($\mathrm{RCA}>`r params$tau1`$ on fewer patents), *intermediate* ($`r params$tau0`\leq\mathrm{RCA}\leq`r params$tau1`$)
+and *absent* ($\mathrm{RCA}<`r params$tau0`$). The intermediate band, following O'Clery et al.
+(2021), keeps small moves around $\mathrm{RCA}=1$ from counting as gains or losses; the count floor
+keeps specialisations resting on one or two patents out. @fig-transitions shows how cells move
+between states.
+
+```{r}
+#| label: fig-transitions
+#| fig-cap: "Transitions between states from one window to the next, pooled over windows, for all cells observed in the next window. Each row sums to 100%; the second line is the number of cells."
+#| fig-width: 3.3
+#| fig-height: 3.0
+fig_transitions(gate1)
+```
+
+# Methods
+
+## The technology space
+
+Within each window, with $R$ regions, $M_{ri}=1$ for present cells, co-occurrences
+$\Gamma=M^\top M$ and ubiquities $u_i=\sum_r M_{ri}$, the proximity of two technologies is
+$\phi_{ij}=\Gamma_{ij}/\max(u_i,u_j)$ (Hidalgo et al. 2007). For each region $r$ the space is rebuilt
+without $r$, $\Gamma^{-r}=\Gamma-m_rm_r^\top$ and $u^{-r}=u-m_r$, so a region never creates the links
+used to predict its own outcomes. A link is kept when the two technologies co-specialise more often
+than chance: under independence the overlap is hypergeometric, and
+
+$$
+\tilde\phi^{(r)}_{ij}=\phi^{-r}_{ij}\cdot\mathbb 1\!\left[\Pr\left(X\geq\Gamma^{-r}_{ij}\right)<`r params$p_link`\right],\qquad X\sim\mathrm{Hypergeometric}\left(R-1,\,u^{-r}_j,\,u^{-r}_i\right).
+$$
+
+## Measures
+
+For technology $i$ in region $r$, the *supporters* $\mathcal S$ are the technologies in which $r$ is
+specialised and that are linked to $i$ ($K=|\mathcal S|$), with weights
+$p_j=\tilde\phi^{(r)}_{ij}/\sum_{k\in\mathcal S}\tilde\phi^{(r)}_{ik}$:
+
+$$
+\omega=\frac{\sum_{j\in\mathcal S}\tilde\phi^{(r)}_{ij}}{\sum_j\tilde\phi^{(r)}_{ij}},\qquad
+\mathit{Spread}=-\log\sum_{j\in\mathcal S}p_j^2,\qquad
+\mathit{Coh}=\frac{\sum_{j\neq k\in\mathcal S}p_jp_k\tilde\phi^{(r)}_{jk}}{\sum_{j\neq k\in\mathcal S}p_jp_k},\qquad
+\sigma=\sum_{j\in\mathcal S}p_j\,\mathbb 1[\mathrm{sec}_j=\mathrm{sec}_i].
+$$
+
+Density $\omega$ is the share of $i$'s related technologies the region holds. *Spread* is the log
+effective number of supporters, a measure of variety; it equals $\log K-\log(1+\mathrm{CV}^2)$, with
+CV the population coefficient of variation of the supporters' weights. *Cohesion* is the weighted
+average relatedness among the supporters: high when they form one cluster, low when $i$ bridges
+separate domains. $\sigma$ is the share of support from the same IPC section as $i$. @tbl-measures
+describes them on the two estimation samples.
+
+```{r}
+#| label: tbl-measures
+#| tbl-cap: "The measures on the estimation samples (cells with at least two supporters)."
+tab_measures(rp, ra) |> tt() |> format_tt(escape = TRUE) |> style_tt(j = 3:7, align = "r")
+```
+
+## Models
+
+For present cells, `exit` is 1 if the cell is no longer present in the next window. The main
+specification is a linear probability model,
+
+$$
+\text{exit}_{rit}=\beta_\omega\omega_z+\beta_S\mathit{Spread}_z+\beta_C\mathit{Coh}_z
++\gamma_S\dot{\mathit{Spread}}\,\dot\omega+\gamma_C\dot{\mathit{Coh}}\,\dot\omega
++\lambda_1\ell_{rit}+\lambda_2h_{rit}+\alpha_{rt}+\delta_{it}+\varepsilon_{rit}.
+$$
+
+Density, *Spread* and *Cohesion* are standardised ($z$) once, with means and SDs pooled over both risk
+sets and all eligible cells, so one SD is not the SD of @tbl-measures. A dot marks the standardised
+variable minus its mean over the risk set's cells with at least two supporters (for exit, the sample
+of column 5), so $\beta_S$ and $\beta_C$ are associations at that sample's average density and $\gamma_S,\gamma_C$ their change per SD of
+density. Depth $\ell=\log\mathrm{RCA}$ ($\log(1+\mathrm{RCA})$ for absent cells), $h$ is 1 if the cell
+was present in the previous window, and $\alpha_{rt}$ and $\delta_{it}$ are region × window and
+technology × window fixed effects; standard errors are clustered by region and by technology. The
+linear density term with interactions replaced the density-bin fixed effects of the original plan
+after the *Spread* coefficient was seen to change with the number of bins; the bins are kept as
+column 7 of @tbl-exit. The same model is estimated for falling to $\mathrm{RCA}\leq1$, for collapse
+(falling to absent) and, on absent cells, for entry (becoming present).
+
+To compare keeping with gaining, collapse and entry are stacked: collapse with its sign reversed and
+each outcome divided by its mean, so coefficients are percentage changes of the mean rate. Every
+control, density term and fixed effect is interacted with the side of the stack; the stack has no
+density interactions, so it compares associations averaged over density. $\theta$ is the keeping
+side's coefficient minus the gaining side's, and $\theta=0$ means a structure lowers the collapse rate
+by the same percentage as it raises the entry rate. The test is run on cells with at least two
+supporters for *Spread* and *Cohesion* jointly, or on cells with at least one supporter for *Spread*
+alone when, among eligible absent cells with at least one supporter, fewer than
+`r percent(params$h2_switch)` have two or more (a rule fixed before estimation). The justification of each parameter is in the methodological appendix.
+
+# Results
+
+@tbl-exit reports the exit models. In the main specification (column 5), the point estimate for
+*Spread* is `r f1(pt("spread_z"))` percentage points per SD at average density (95% CI
+`r ci("spread_z")`), and for *Cohesion* `r f1(pt("coh_z"))` points (95% CI `r ci("coh_z")`), against a
+mean exit rate of `r f1(100 * mean_y(A$exit_c5$fit))`%. The interactions are `r f1(pt("spread_x_omega"))`
+(95% CI `r ci("spread_x_omega")`) and `r f1(pt("coh_x_omega"))` points (95% CI `r ci("coh_x_omega")`) per
+SD of density; @fig-slopes traces the implied associations across density.
+
+```{r}
+#| label: tbl-exit
+#| tbl-cap: "Exit from a present specialisation. Linear probability models with region × window and technology × window fixed effects; standard errors clustered by region and technology in parentheses. Measures in SD units; coefficients in probability units. Column 7 holds density by ten bins instead of the linear term."
+m <- fits(A, paste0("exit_c", 1:7))
+names(m) <- paste0("(", 1:7, ")")
+d_exit <- list(rp, rp[rp$k_ge1, ], rp[rp$k_ge2, ], rp[rp$k_ge2, ], rp[rp$k_ge2, ], rp[rp$k_ge2, ], rp[rp$k_ge2, ])
+rows <- rbind(
+  add_mean(m, "Mean of exit"),
+  add_clusters(m, d_exit),
+  data.frame(term = "Supporters", `(1)` = "any", `(2)` = "1 or more", `(3)` = "2 or more", `(4)` = "2 or more",
+             `(5)` = "2 or more", `(6)` = "2 or more", `(7)` = "2 or more", check.names = FALSE),
+  data.frame(term = "Density control", `(1)` = "linear", `(2)` = "linear", `(3)` = "linear", `(4)` = "linear",
+             `(5)` = "linear", `(6)` = "linear", `(7)` = "bins", check.names = FALSE))
+modelsummary(m, coef_map = coef_labels, gof_map = c("nobs"), add_rows = rows,
+             stars = c("*" = 0.1, "**" = 0.05, "***" = 0.01), fmt = 3)
+```
+
+```{r}
+#| label: fig-slopes
+#| fig-cap: "Association of Spread and Cohesion with exit across relatedness density (column 5 of the exit models): $100\\,[\\hat\\beta+\\hat\\gamma(\\omega_z-\\bar\\omega_z)]$, where $\\omega_z$ is density in pooled SD units and $\\bar\\omega_z$ its mean in the estimation sample; bands are 95% confidence intervals. Density runs from its 5th to its 95th percentile; ticks mark its ventiles."
+#| fig-width: 6.3
+#| fig-height: 2.7
+fig_slopes(slopes_across_density(A, rp, sc), density_ventiles(rp))
+```
+
+@tbl-outcomes compares the main specification across outcomes. The keeping-versus-gaining test
+(@tbl-h2) gives $\chi^2(`r w_prim$df`)=`r sprintf("%.2f", w_prim$stat)`$ (p `r pval(w_prim$p_value)`) in
+its primary version; @fig-h2 shows the two sides.
+
+```{r}
+#| label: tbl-outcomes
+#| tbl-cap: "The main specification across outcomes, on cells with at least two supporters. Exit, exit to RCA at most 1 and collapse are estimated on present cells, entry on absent cells. Standard errors clustered by region and technology."
+m2 <- list(Exit = A$exit_c5$fit, `Exit to RCA at most 1` = A$exit_bound_c5$fit,
+           Collapse = A$lose_c5$fit, Entry = B$enter_c5$fit)
+d_out <- list(rp[rp$k_ge2, ], rp[rp$k_ge2, ], rp[rp$k_ge2, ], ra[ra$k_ge2, ])
+modelsummary(m2, coef_map = coef_labels, gof_map = c("nobs"),
+             add_rows = rbind(add_mean(m2, "Mean of outcome"), add_clusters(m2, d_out)),
+             stars = c("*" = 0.1, "**" = 0.05, "***" = 0.01), fmt = 3)
+```
+
+```{r}
+#| label: tbl-h2
+#| tbl-cap: "Keeping versus gaining. theta is the keeping side's coefficient minus the gaining side's, in % of the outcome's mean rate per SD; the Wald test is on all theta of a version."
+h2_table(h2) |> tt() |> format_tt(escape = TRUE)
+```
+
+```{r}
+#| label: fig-h2
+#| fig-cap: "Keeping versus gaining, primary version of the stacked model: reduction in the collapse rate (present cells) and increase in the entry rate (absent cells), each as a percentage of its mean rate per SD, with 95% confidence intervals."
+#| fig-width: 6.3
+#| fig-height: 2.0
+fig_h2(h2_effects(h2))
+```
+
+# References {.unnumbered}
+
+Hidalgo, C. A., Klinger, B., Barabási, A.-L., & Hausmann, R. (2007). The product space
+conditions the development of nations. *Science*, 317(5837), 482–487.
+
+O'Clery, N. et al. (2021). *[Full reference to be completed; cited here for the RCA band only.]*
